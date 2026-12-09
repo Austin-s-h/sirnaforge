@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **bowtie 1 is now the default transcriptome aligner** (`--aligner bowtie`; `bwa-mem2` and `bwa-mem3`
+  remain selectable). bowtie searches end to end, so it reports every site within the mismatch budget
+  (`-v 2` by default; `--bowtie-mismatches` 0-3, Nextflow `--bowtie_mismatches`) together with its mismatch positions.
+  Raising it multiplies the hits held in memory and written: on the 1,038-guide TP53 screen, `-v 3` roughly
+  doubles peak memory (4.5 to 9.2 GiB), gives 2.4x the rows (1.26 M to 2.99 M) and takes 214 s instead of 369 s. Sites are
+  full-length and ungapped, so clipped alignments no longer occur in the transcriptome screen.
+  The `bwa_k`/`bwa_T` settings apply to the BWA backends only. The miRNA seed search is unaffected: it defaults to the in-process pyahocorasick scanner, and BWA-MEM2 remains only as its opt-in `bwa` backend.
+- Index prefixes are per aligner (`<species>_bowtie_index`). Existing BWA indices are not reused for
+  bowtie; they are rebuilt on first use, or pass `--aligner bwa-mem2` to keep using them.
+  Prebuilt `--transcriptome-indices` must be `bowtie-build` indices unless `--aligner` says otherwise.
+- The image and Pixi environment now include bowtie 1.3.1 (`pixi.lock` must be regenerated).
+
+### Fixed
+
+- `--aligner` was accepted but never handed to the Nextflow pipeline on the main workflow path, so the
+  pipeline's own default always ran (this also affected `bwa-mem3` selection in 0.8.x). The selected
+  aligner and bowtie's mismatch budget are now passed explicitly.
+- **Mismatched off-target sites were largely not found.** The seed-and-extend aligners used until now
+  only report a site that shares a long exact stretch with the guide (about 17 nt in practice), so most
+  one-mismatch and nearly all two-mismatch sites were missing from the transcriptome screen, and the
+  `nm <= 2` counts and gates that read them were under-counted. The new default finds all of them; a
+  planted-site regression test covers every one- and two-mismatch layout on both strands.
+  Transcriptome screens run with 0.8.x should be re-run.
+  On eight genes (TP53, TTR, KRAS, SOD1, APOE, PCSK9, PTEN, EGFR) the corrected search removes on average 7.1% of
+  previously qualified candidates (pooled 5.4%; 0 to 24% by gene), all of them by the 1-mismatch or 2-mismatch
+  transcriptome hit gates.
+
 ## [0.8.1] - 2026-11-22
 
 ### Added

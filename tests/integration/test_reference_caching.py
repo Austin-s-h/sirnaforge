@@ -230,6 +230,7 @@ class TestTranscriptomeCaching:
     def transcriptome_manager(self, temp_cache_dir):
         """Create TranscriptomeManager with temporary cache."""
         return TranscriptomeManager(
+            aligner="bwa-mem2",
             cache_dir=temp_cache_dir,
             cache_ttl_days=1,
             auto_build_indices=False,  # Disable for faster tests
@@ -261,7 +262,7 @@ class TestTranscriptomeCaching:
 
     def test_transcriptome_index_metadata(self, temp_cache_dir):
         """Test that index metadata is stored in extra field."""
-        manager = TranscriptomeManager(cache_dir=temp_cache_dir, auto_build_indices=False)
+        manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=temp_cache_dir, auto_build_indices=False)
 
         test_file = temp_cache_dir / "test_transcriptome.fa"
         test_file.write_text(SAMPLE_TRANSCRIPTOME)
@@ -290,7 +291,7 @@ class TestTranscriptomeCaching:
         manager._save_metadata()
 
         # Reload and verify extra data persists
-        new_manager = TranscriptomeManager(cache_dir=temp_cache_dir)
+        new_manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=temp_cache_dir)
         assert cache_key in new_manager.metadata
         assert new_manager.metadata[cache_key].extra is not None
         assert "index_path" in new_manager.metadata[cache_key].extra
@@ -360,7 +361,7 @@ class TestCrossManagerCompatibility:
     def test_both_managers_use_same_base(self, temp_cache_dir):
         """Test that both managers inherit from ReferenceManager."""
         mirna_manager = MiRNADatabaseManager(cache_dir=temp_cache_dir / "mirna")
-        txome_manager = TranscriptomeManager(cache_dir=temp_cache_dir / "txome")
+        txome_manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=temp_cache_dir / "txome")
 
         # Both should be instances of ReferenceManager
         assert isinstance(mirna_manager, ReferenceManager)
@@ -380,7 +381,7 @@ class TestCrossManagerCompatibility:
         txome_dir = temp_cache_dir / "txome"
 
         mirna_manager = MiRNADatabaseManager(cache_dir=mirna_dir)
-        txome_manager = TranscriptomeManager(cache_dir=txome_dir)
+        txome_manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=txome_dir)
 
         assert mirna_manager.cache_dir == mirna_dir
         assert txome_manager.cache_dir == txome_dir
@@ -389,7 +390,7 @@ class TestCrossManagerCompatibility:
     def test_metadata_isolation(self, temp_cache_dir):
         """Test that metadata is isolated between managers."""
         mirna_manager = MiRNADatabaseManager(cache_dir=temp_cache_dir / "mirna")
-        txome_manager = TranscriptomeManager(cache_dir=temp_cache_dir / "txome")
+        txome_manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=temp_cache_dir / "txome")
 
         # Each should have empty metadata initially
         assert len(mirna_manager.metadata) == 0

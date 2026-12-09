@@ -34,7 +34,7 @@ make dev    # Installs deps + pre-commit hooks
 (docker-full-bioinformatics-stack)=
 ## Docker (Full Bioinformatics Stack)
 
-The Docker image includes Nextflow, BWA-MEM2, SAMtools, and ViennaRNA for complete off-target analysis.
+The Docker image includes Nextflow, bowtie, BWA-MEM2, SAMtools, and ViennaRNA for complete off-target analysis.
 
 ```bash
 # Pull pre-built image
@@ -112,7 +112,7 @@ sirnaforge workflow TP53 \
 Explicit indices replace automatic transcriptome downloads. The species labels on the entries
 define their screening scope; `--species` / `--mirna-species` still configure the miRNA layer.
 If `--transcriptome-fasta` is also supplied, that explicit reference is included alongside the
-indices. Each prebuilt prefix needs its complete BWA-MEM2 files and a readable neighboring cDNA
+indices. Each prebuilt prefix needs its complete index files for the selected `--aligner` (`.ebwt` set for the default bowtie; `.amb/.ann/.bwt.2bit.64/.pac` for BWA-MEM2/MEM3) and a readable neighboring cDNA
 FASTA (`<prefix>.fa`, `.fasta`, `.fna`, or the prefix itself) for hit annotation. Index files are
 staged as Nextflow inputs so they are visible in task containers.
 
@@ -122,7 +122,7 @@ use `workflow` or `offtarget` with `--transcriptome-indices` to request screenin
 :::{tip}
 Use Docker when you need:
 - Nextflow pipeline execution
-- BWA-MEM2 off-target alignment
+- bowtie (default) or BWA-MEM2 off-target alignment
 - Reproducible analysis environment
 :::
 

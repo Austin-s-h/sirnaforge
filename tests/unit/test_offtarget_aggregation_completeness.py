@@ -582,7 +582,7 @@ def test_a_bad_index_prefix_becomes_an_unscreened_species_with_the_reason_on_it(
 
     assert summary["unscreened_species"] == ["mouse"]
     assert summary["status"] == "partial"
-    assert "No usable BWA-MEM2 index" in summary["rejected_species_files"]["mouse"][0]
+    assert "No usable BOWTIE index" in summary["rejected_species_files"]["mouse"][0]
 
 
 @pytest.mark.unit

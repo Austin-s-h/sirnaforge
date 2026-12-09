@@ -29,6 +29,7 @@ def tool_environment(tmp_path: Path) -> dict[str, str]:
     tools.mkdir()
     for name, body in {
         "python": 'if [ "$1" = --version ]; then echo "Python 3.12.0"; else echo "1.0.0"; fi',
+        "bowtie": 'echo "bowtie-align-s version 1.3.1"; echo "64-bit"',
         "bwa-mem3": 'echo "3.0.0"',
         "bwa-mem2": 'echo "Launching executable bwa-mem2.avx2" >&2; echo "2.2.1"',
     }.items():
@@ -38,18 +39,18 @@ def tool_environment(tmp_path: Path) -> dict[str, str]:
     return {**os.environ, "PATH": str(tools) + os.pathsep + os.environ["PATH"]}
 
 
-def render(text: str, aligner: str = "bwa-mem2") -> str:
+def render(text: str, aligner: str = "bowtie") -> str:
     """Apply the substitutions relevant to these fragments in Groovy GStrings."""
     return (
         text.replace("${task.process}", "TEST_PROCESS")
         .replace("${species}", "human")
-        .replace("${params.aligner ?: 'bwa-mem2'}", aligner)
+        .replace("${params.aligner ?: 'bowtie'}", aligner)
         .replace("${params.aligner}", aligner)
         .replace(r"\$", "$")
     )
 
 
-@pytest.mark.parametrize("aligner", ["bwa-mem2", "bwa-mem3"])
+@pytest.mark.parametrize("aligner", ["bowtie", "bwa-mem2", "bwa-mem3"])
 @pytest.mark.parametrize(("module", "index", "block"), BLOCKS, ids=[f"{m}-{i}" for m, i, _ in BLOCKS])
 def test_version_fragment_has_no_terminator_or_launcher_diagnostic(
     tmp_path: Path, tool_environment: dict[str, str], module: str, index: int, block: str, aligner: str
@@ -69,7 +70,7 @@ def test_version_fragment_has_no_terminator_or_launcher_diagnostic(
     assert "END_VERSIONS" not in versions
     assert "python: 3.12.0" in versions
     if "params.aligner" in block:
-        version = "2.2.1" if aligner == "bwa-mem2" else "3.0.0"
+        version = {"bowtie": "1.3.1", "bwa-mem2": "2.2.1", "bwa-mem3": "3.0.0"}[aligner]
         assert f"{aligner}: {version}\n" in versions
         assert "Launching" not in versions
 

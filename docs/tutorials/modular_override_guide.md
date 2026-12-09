@@ -71,7 +71,7 @@ sirnaforge workflow TP53 \
 The system **automatically**:
 - Downloads remote files to cache
 - Decompresses `.gz` archives
-- Reuses valid cached BWA-MEM2 indices, or builds missing indices through the selected Nextflow provider
+- Reuses valid cached indices (bowtie by default), or builds missing indices through the selected Nextflow provider
 - Reuses pipeline-built indices through the Nextflow work cache / resume
 
 ### Multiple Explicit References
@@ -88,7 +88,7 @@ those sequences into that species' FASTA before indexing; do not label a mixed-s
 as one organism. New indices are built by the selected Nextflow provider, using the same runtime
 as alignment. See {ref}`execution modes <execution-modes-and-index-preparation>`.
 
-### Override BWA Indices Directly
+### Override Indices Directly
 
 Skip automatic fetching and use cDNA indices you have already built:
 
@@ -176,7 +176,7 @@ All fetched resources are cached:
 
 ```bash
 ~/.cache/sirnaforge/
-├── transcriptomes/        # Ensembl cDNA + BWA indices
+├── transcriptomes/        # Ensembl cDNA + aligner indices
 ├── mirna/                 # MirGeneDB/miRBase FASTA files
 ├── nextflow/              # Pipeline work directories
 └── cache.json             # Metadata (TTL, checksums, URLs)
@@ -252,7 +252,7 @@ sirnaforge workflow BRCA1 \
 
 If you encounter this error, verify spelling or check `src/sirnaforge/data/species_registry.py` for supported species.
 
-### "BWA index not found"
+### "Index not found"
 
 **Cause:** Automatic index building failed or was interrupted
 **Solution:** Check cache dir permissions, re-run with `--force-refresh`, or provide `--transcriptome-indices`
@@ -367,6 +367,6 @@ results = await workflow.run()
 | `--species` | All layers | 5 species (miRNA) | `--species human,mouse` |
 | `--mirna-species` | miRNA only | Maps from `--species` | `--mirna-species hsa,mmu` |
 | `--transcriptome-fasta` | Transcriptome only | Ensembl cDNA (4 species) | `--transcriptome-fasta custom.fa` |
-| `--transcriptome-indices` | cDNA BWA indices | Auto-build from transcriptome | `--transcriptome-indices human:/data/hs_cdna` |
+| `--transcriptome-indices` | cDNA indices (built for `--aligner`) | Auto-build from transcriptome | `--transcriptome-indices human:/data/hs_cdna` |
 
 **Key insight:** One parameter (`--species`) intelligently drives everything, with surgical overrides available when needed.

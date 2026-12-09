@@ -63,10 +63,10 @@ def test_toy_transcriptome_analysis_workflow(tmp_path: Path):
     assert candidate_file.exists(), "Toy candidate sequences should exist"
 
     # Build BWA index for transcriptome
-    index_prefix = build_bwa_index(transcriptome_db, tmp_path / "transcriptome_index")
+    index_prefix = build_bwa_index(transcriptome_db, tmp_path / "transcriptome_index", aligner="bwa-mem2")
 
     # Run transcriptome analysis
-    manager = OffTargetAnalysisManager(species="toy_human", transcriptome_index=index_prefix)
+    manager = OffTargetAnalysisManager(species="toy_human", transcriptome_index=index_prefix, aligner="bwa-mem2")
 
     output_prefix = tmp_path / "test_output"
     tsv_path, json_path = manager.analyze_transcriptome_off_targets(candidate_file, output_prefix)
@@ -97,7 +97,7 @@ def test_toy_mirna_analysis_workflow(tmp_path: Path):
     assert candidate_file.exists(), "Toy candidate sequences should exist"
 
     # Build BWA index for miRNA (can use BWA for miRNA analysis too)
-    index_prefix = build_bwa_index(mirna_db, tmp_path / "mirna_index")
+    index_prefix = build_bwa_index(mirna_db, tmp_path / "mirna_index", aligner="bwa-mem2")
 
     # Run miRNA analysis
     manager = OffTargetAnalysisManager(species="toy_human", mirna_index=index_prefix)
@@ -128,12 +128,12 @@ def test_combined_offtarget_analysis(tmp_path: Path):
     candidate_file = test_data_dir / "toy_candidates.fasta"
 
     # Build indices
-    transcriptome_index = build_bwa_index(transcriptome_db, tmp_path / "transcriptome_index")
-    mirna_index = build_bwa_index(mirna_db, tmp_path / "mirna_index")
+    transcriptome_index = build_bwa_index(transcriptome_db, tmp_path / "transcriptome_index", aligner="bwa-mem2")
+    mirna_index = build_bwa_index(mirna_db, tmp_path / "mirna_index", aligner="bwa-mem2")
 
     # Run combined analysis
     manager = OffTargetAnalysisManager(
-        species="toy_human", transcriptome_index=transcriptome_index, mirna_index=mirna_index
+        species="toy_human", transcriptome_index=transcriptome_index, mirna_index=mirna_index, aligner="bwa-mem2"
     )
 
     # Test combined analysis
