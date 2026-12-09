@@ -73,7 +73,7 @@ def screen(tmp_path_factory: pytest.TempPathFactory):
     assert validate_index_files(index_prefix, tool="bowtie")
     analyzer = BwaAnalyzer(index_prefix)
     hits, outcome = analyzer.analyze_sequences_with_outcome({"guide": GUIDE})
-    return planted, hits, outcome
+    return planted, hits, outcome, index_prefix
 
 
 def test_bowtie_is_the_default_aligner(screen) -> None:
@@ -84,7 +84,7 @@ def test_bowtie_is_the_default_aligner(screen) -> None:
 
 def test_every_site_within_two_mismatches_is_reported_with_exact_positions(screen) -> None:
     """Exact, one- and two-mismatch sites are found 100%, on both strands, with the planted positions."""
-    planted, hits, outcome = screen
+    planted, hits, outcome, _ = screen
     assert outcome.completed
     assert outcome.submitted == outcome.processed == 1
 
@@ -102,13 +102,17 @@ def test_every_site_within_two_mismatches_is_reported_with_exact_positions(scree
         assert hit["strand"] == ("+" if "_plus_" in name else "-"), name
 
 
-def test_three_mismatch_sites_are_reported_and_nothing_beyond_the_budget(screen) -> None:
-    """The default budget is three mismatches, and no hit exceeds it."""
-    planted, hits, _ = screen
-    reported = {hit["rname"] for hit in hits}
+def test_default_budget_is_two_mismatches_and_three_is_opt_in(screen) -> None:
+    """The default reports nothing beyond two mismatches; ``max_mismatches=3`` adds every three-mismatch site."""
+    planted, hits, _, index_prefix = screen
     three = {name for name, positions in planted.items() if len(positions) == 3}
-    assert three <= reported
-    assert max(hit["nm"] for hit in hits) <= 3
+    assert max(hit["nm"] for hit in hits) <= 2
+    assert not three & {hit["rname"] for hit in hits}
+
+    wider, outcome = BwaAnalyzer(index_prefix, max_mismatches=3).analyze_sequences_with_outcome({"guide": GUIDE})
+    assert outcome.completed
+    assert three <= {hit["rname"] for hit in wider}
+    assert max(hit["nm"] for hit in wider) <= 3
 
 
 def test_a_guide_with_no_site_is_processed_not_lost(tmp_path: Path) -> None:

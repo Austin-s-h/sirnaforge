@@ -16,9 +16,9 @@ AlignerName = Literal["bowtie", "bwa-mem2", "bwa-mem3"]
 #: mismatch budget is reported, with its mismatch positions; the BWA backends are seed-and-extend.
 DEFAULT_ALIGNER: AlignerName = "bowtie"
 
-#: Mismatches bowtie 1 may report per site (``-v``). The gates read ``nm <= 2``; one more keeps
-#: three-mismatch sites visible in the descriptive counts at negligible cost.
-DEFAULT_BOWTIE_MISMATCHES = 3
+#: Mismatches bowtie 1 may report per site (``-v``, 0-3). The gates read ``nm <= 2``. Raising it
+#: multiplies the rows the screen holds and writes (see the CHANGELOG for measured memory).
+DEFAULT_BOWTIE_MISMATCHES = 2
 SUPPORTED_ALIGNERS: tuple[AlignerName, ...] = ("bowtie", "bwa-mem2", "bwa-mem3")
 
 

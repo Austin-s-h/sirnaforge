@@ -64,6 +64,7 @@ from sirnaforge.config.run_policy import (
     resolve_run_policy,
     switchable_filter_ids,
 )
+from sirnaforge.core.aligner_backend import DEFAULT_BOWTIE_MISMATCHES
 from sirnaforge.core.design import SiRNADesigner
 from sirnaforge.core.target_intent import TargetIntentRequest
 from sirnaforge.data.base import DatabaseType, FastaUtils, TranscriptInfo
@@ -1146,6 +1147,13 @@ def workflow(  # noqa: PLR0912
         "--aligner",
         help="Transcriptome aligner: bowtie (default; end-to-end mismatch search), bwa-mem2 or bwa-mem3.",
     ),
+    bowtie_mismatches: int = typer.Option(
+        DEFAULT_BOWTIE_MISMATCHES,
+        "--bowtie-mismatches",
+        min=0,
+        max=3,
+        help="bowtie only: mismatches reported per site (default 2). Each extra mismatch multiplies hits, memory and table size.",
+    ),
     max_transcript_seed_sites: int | None = typer.Option(
         None,
         "--max-transcript-seed-sites",
@@ -1824,6 +1832,7 @@ def workflow(  # noqa: PLR0912
                     max_transcript_seed_sites=max_transcript_seed_sites,
                     transcriptome_fasta=transcriptome_fasta,
                     aligner=aligner,
+                    bowtie_mismatches=bowtie_mismatches,
                     report_mode=cast(ReportMode, report_mode),
                     transcriptome_filter=transcriptome_filter,
                     transcriptome_selection=transcriptome_selection,
@@ -2056,6 +2065,13 @@ def offtarget(  # noqa: PLR0912
         "--aligner",
         help="Transcriptome aligner: bowtie (default; end-to-end mismatch search), bwa-mem2 or bwa-mem3.",
     ),
+    bowtie_mismatches: int = typer.Option(
+        DEFAULT_BOWTIE_MISMATCHES,
+        "--bowtie-mismatches",
+        min=0,
+        max=3,
+        help="bowtie only: mismatches reported per site (default 2). Each extra mismatch multiplies hits, memory and table size.",
+    ),
     ortholog_mapping: Path | None = typer.Option(
         None,
         "--ortholog-mapping",
@@ -2214,6 +2230,7 @@ def offtarget(  # noqa: PLR0912
                     nextflow_docker_image=nextflow_docker_image,
                     resolved_policy=policy,
                     aligner=aligner,
+                    bowtie_mismatches=bowtie_mismatches,
                 )
             )
 

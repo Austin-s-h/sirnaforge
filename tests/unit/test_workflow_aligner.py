@@ -43,3 +43,28 @@ def test_conflicting_backend_sources_fail_before_output_creation(tmp_path: Path)
             nextflow_config={"aligner": "bowtie"},
         )
     assert not output.exists()
+
+
+def test_bowtie_mismatch_budget_defaults_to_two_and_is_validated(tmp_path: Path) -> None:
+    """The budget defaults to 2, is recorded in the plan settings, and rejects values bowtie cannot run."""
+    assert WorkflowConfig(output_dir=tmp_path / "a", gene_query="test").bowtie_mismatches == 2
+    assert WorkflowConfig(output_dir=tmp_path / "b", gene_query="test", bowtie_mismatches=3).bowtie_mismatches == 3
+    assert SiRNAWorkflow._plan_search_settings({"aligner": "bowtie", "bowtie_mismatches": 2})["bowtie_mismatches"] == 2
+    output = tmp_path / "c"
+    with pytest.raises(ValueError, match="between 0 and 3"):
+        WorkflowConfig(output_dir=output, gene_query="test", bowtie_mismatches=4)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    ("aligner", "expected"),
+    [("bowtie", {"aligner": "bowtie", "bowtie_mismatches": 3}), ("bwa-mem2", {"aligner": "bwa-mem2"})],
+)
+def test_selected_aligner_and_budget_reach_the_nextflow_parameters(
+    tmp_path: Path, aligner: str, expected: dict
+) -> None:
+    """The pipeline is told which aligner (and bowtie budget) to use, rather than falling back to its defaults."""
+    config = WorkflowConfig(output_dir=tmp_path / "run", gene_query="test", aligner=aligner, bowtie_mismatches=3)
+    params: dict = {}
+    SiRNAWorkflow(config)._apply_aligner_params(params)
+    assert params == expected

@@ -302,7 +302,7 @@ Gene Symbol → Transcript Retrieval → siRNA Design → Off-target Analysis �
 **Core Components:**
 - **Gene Search** — Multi-database transcript retrieval (Ensembl, RefSeq, GENCODE)
 - **Design Engine** — Thermodynamic scoring with ViennaRNA integration
-- **Off-target Analysis** — bowtie 1 transcriptome-wide search that reports every site within three mismatches, with mismatch positions
+- **Off-target Analysis** — bowtie 1 transcriptome-wide search that reports every site within two mismatches (configurable up to three), with mismatch positions
 - **Nextflow Pipeline** — Scalable containerized execution
 
 📖 **[Architecture documentation →](docs/developer/architecture.md)**
