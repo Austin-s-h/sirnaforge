@@ -62,10 +62,12 @@ def _vcf_allele_frequency(record: pysam.VariantRecord, alt_index: int) -> float 
     if af is not None:
         return af
     ac = _vcf_allele_info(record, "AC", alt_index)
-    an = record.info.get("AN")
+    if ac is None or "AN" not in record.info:
+        return None
+    an = record.info["AN"]
     if isinstance(an, tuple):
         an = an[0] if len(an) == 1 else None
-    return ac / an if ac is not None and an is not None and an > 0 else None
+    return ac / an if an is not None and an > 0 else None
 
 
 class VariantResolver:
@@ -797,9 +799,11 @@ class VariantResolver:
 
                     for alt_index, alt in enumerate(record.alts or ()):
                         raw_significance = _vcf_allele_info(record, "CLNSIG", alt_index)
-                        significance = _VCF_CLINVAR_SIGNIFICANCE.get(
-                            (raw_significance or "").replace("_", " ").strip().casefold()
-                        )
+                        significance = None
+                        if isinstance(raw_significance, str):
+                            significance = _VCF_CLINVAR_SIGNIFICANCE.get(
+                                raw_significance.replace("_", " ").strip().casefold()
+                            )
                         variant = VariantRecord(
                             id=record.id or None,
                             chr=chrom,
