@@ -178,7 +178,7 @@ class TranscriptomeManager(ReferenceManager[TranscriptomeSource]):
 
         if meta:
             candidate_index = self._get_index_path(meta)
-            if candidate_index and candidate_index.with_suffix(".amb").exists():
+            if candidate_index and self._is_index_complete(candidate_index):
                 index_path = candidate_index
                 indexed = True
             elif candidate_index:
