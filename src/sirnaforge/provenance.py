@@ -488,7 +488,7 @@ def _aligner_identity(name: str) -> dict[str, Any]:
         "path": executable,
         "value": version,
         "state": "version_command",
-        "reason": f"reported by {executable} version",
+        "reason": f"reported by {executable} {'--version' if name == 'bowtie' else 'version'}",
     }
 
 
@@ -563,7 +563,7 @@ def _release_verdict(vcs: dict[str, Any], container: dict[str, Any]) -> tuple[bo
     return False, "dev_worktree", detail
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def build_identity(aligner: str = ALIGNER_NAME) -> dict[str, Any]:
     """The manifest's ``build`` block: what produced this run, and what it cannot claim.
 

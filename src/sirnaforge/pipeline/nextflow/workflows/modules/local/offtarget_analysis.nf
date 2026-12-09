@@ -46,7 +46,7 @@ result = offtarget_analysis_cli(
     seed_start=${seed_start},
     seed_end=${seed_end},
     aligner='${params.aligner ?: 'bowtie'}',
-    max_mismatches=${params.bowtie_mismatches ?: 2}
+    max_mismatches=${params.bowtie_mismatches != null ? params.bowtie_mismatches : 2}
 )
 
 print(f"Batch analysis for ${species}: {result['status']}")

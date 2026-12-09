@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
 ### Changed
 
 - **bowtie 1 is now the default transcriptome aligner** (`--aligner bowtie`; `bwa-mem2` and `bwa-mem3`
@@ -19,10 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Index prefixes are per aligner (`<species>_bowtie_index`). Existing BWA indices are not reused for
   bowtie; they are rebuilt on first use, or pass `--aligner bwa-mem2` to keep using them.
   Prebuilt `--transcriptome-indices` must be `bowtie-build` indices unless `--aligner` says otherwise.
-- The image and Pixi environment now include bowtie 1.3.1 (`pixi.lock` must be regenerated).
+- The image and Pixi environment now include bowtie 1.3.1.
+- Because the default aligner is now `bowtie`, a `nextflow_config` that pins another aligner (for example `aligner: bwa-mem2`) without passing `aligner` explicitly now raises a conflict error; pass the matching aligner.
 
 ### Fixed
 
+- `--bowtie-mismatches 0` (Nextflow `--bowtie_mismatches 0`) was silently run as `-v 2` by the off-target
+  module; the budget is now honoured.
 - `--aligner` was accepted but never handed to the Nextflow pipeline on the main workflow path, so the
   pipeline's own default always ran (this also affected `bwa-mem3` selection in 0.8.x). The selected
   aligner and bowtie's mismatch budget are now passed explicitly.

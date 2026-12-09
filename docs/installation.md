@@ -69,7 +69,7 @@ when these tasks execute in Docker or Singularity.
 | --- | --- | --- | --- |
 | Full siRNAforge Docker image | `local`, selected automatically inside the container | Inside that image for both indexing and alignment | Docker on the host; mount inputs, output and cache. No Docker socket or host BWA installation is needed. |
 | Host wheel installation with working Docker | `docker`, selected automatically | Task containers using the configured Nextflow image | Python package, Java and Nextflow on the host; Docker daemon access and bind-mountable input/cache/work paths. |
-| Native installation | `local` | Host toolchain on `PATH` | Python package, Java, Nextflow, BWA-MEM2, SAMtools and ViennaRNA. Set `SIRNAFORGE_USE_LOCAL_EXECUTION=1` to select it explicitly. |
+| Native installation | `local` | Host toolchain on `PATH` | Python package, Java, Nextflow, bowtie 1, BWA-MEM2, SAMtools and ViennaRNA. Set `SIRNAFORGE_USE_LOCAL_EXECUTION=1` to select it explicitly. |
 | Activated Conda environment | `local`, or `conda` with the prepared environment | The activated environment | Install the complete toolchain and siRNAforge first. The embedded `conda`/`test` profiles do not bootstrap an environment or install the application. The Python wheel supplies its declared Python dependencies. |
 | Host with Singularity | `singularity` fallback when Docker is unavailable | The configured task image | Java/Nextflow, Singularity, a compatible image and accessible bind paths. This deployment is not exercised by the Docker CI suite. |
 
