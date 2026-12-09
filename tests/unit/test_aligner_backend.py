@@ -68,7 +68,7 @@ def test_bowtie_is_the_transcriptome_default_and_bwa_stays_the_mirna_seed_aligne
     """Bowtie is the transcriptome default; the miRNA seed search keeps BWA-MEM2 and refuses bowtie."""
     assert BwaAnalyzer("/tmp/idx").aligner == "bowtie"
     assert BwaAnalyzer("/tmp/idx", mode="mirna_seed").aligner == "bwa-mem2"
-    with pytest.raises(ValueError, match="miRNA seed search uses bwa-mem2"):
+    with pytest.raises(ValueError, match="BWA miRNA seed backend uses bwa-mem2"):
         BwaAnalyzer("/tmp/idx", mode="mirna_seed", aligner="bowtie")
 
 

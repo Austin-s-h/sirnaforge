@@ -2,7 +2,7 @@
 """Transcriptome Database Manager with local caching and automatic index building.
 
 This module provides a clean interface for downloading, caching, and managing
-transcriptome FASTA files with automatic BWA-MEM2 index building and cache management.
+transcriptome FASTA files with automatic index building (bowtie by default) and cache management.
 """
 
 import hashlib
@@ -46,7 +46,7 @@ class TranscriptomeSource(ReferenceSource):
 
 
 class TranscriptomeManager(ReferenceManager[TranscriptomeSource]):
-    """Transcriptome database manager with caching and automatic BWA-MEM2 index building."""
+    """Transcriptome database manager with caching and automatic index building."""
 
     SOURCE_LABEL = "transcriptome"
 
