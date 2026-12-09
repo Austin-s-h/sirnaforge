@@ -358,7 +358,9 @@ class TestTranscriptomeIndexStamp:
         are checked. `_is_index_complete` is left unpatched so completeness and
         integrity are exercised as the two separate checks they are.
         """
-        manager = TranscriptomeManager(cache_dir=tmp_path, auto_build_indices=True, local_content_dedupe=False)
+        manager = TranscriptomeManager(
+            aligner="bwa-mem2", cache_dir=tmp_path, auto_build_indices=True, local_content_dedupe=False
+        )
         builds: list[Path] = []
 
         def fake_build(fasta: Path, prefix: Path) -> bool:

@@ -184,7 +184,7 @@ workflow SIRNAFORGE_OFFTARGET {
         )
     } else {
         //
-        // siRNA / miRNA mode: BWA-MEM2 alignment + miRNA seed analysis
+        // siRNA / miRNA mode: transcriptome alignment (bowtie by default) + miRNA seed analysis
         //
         SIRNA_OFFTARGET_ANALYSIS(
             ch_input,

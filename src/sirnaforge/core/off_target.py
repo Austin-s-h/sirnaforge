@@ -2,7 +2,8 @@
 
 This module provides comprehensive off-target analysis functionality for siRNA design,
 including both miRNA seed match analysis and transcriptome off-target detection.
-Uses BWA-MEM2 for transcriptome alignments and supports in-process miRNA seed scanning.
+Transcriptome screening defaults to bowtie 1 (BWA-MEM2/MEM3 selectable). The miRNA seed search
+defaults to the in-process pyahocorasick scanner; BWA-MEM2 is only an opt-in backend for it.
 Optimized for both standalone use and parallelized Nextflow workflows.
 """
 
@@ -23,7 +24,7 @@ from typing import Any, Protocol, cast
 import pandas as pd
 from pandera.errors import SchemaError, SchemaErrors
 
-from sirnaforge.core.aligner_backend import normalize_aligner
+from sirnaforge.core.aligner_backend import DEFAULT_ALIGNER, DEFAULT_BOWTIE_MISMATCHES, normalize_aligner
 from sirnaforge.core.hit_annotation import unclassified_cells
 from sirnaforge.core.screening_evidence import (
     EvidenceProducer,
@@ -997,7 +998,14 @@ def scan_mirna_seed_matches_with_outcome(
 
 
 class BwaAnalyzer:
-    """BWA-compatible analyzer for transcriptome and miRNA seed off-target search."""
+    """Aligner-backed analyzer for transcriptome and miRNA seed off-target search.
+
+    Transcriptome screening defaults to bowtie 1, which searches end to end and therefore reports
+    every site within ``max_mismatches``, with exact mismatch positions. The BWA backends remain
+    selectable; they only report a site that shares a long exact seed with the guide. The miRNA
+    seed mode (the opt-in ``bwa`` backend of the miRNA seed search) needs a BWA aligner; the default
+    miRNA seed scan is in-process and never reaches this class.
+    """
 
     def __init__(
         self,
@@ -1008,22 +1016,32 @@ class BwaAnalyzer:
         max_hits: int | None = None,
         seed_start: int = 2,
         seed_end: int = 8,
-        aligner: str = "bwa-mem2",
+        aligner: str | None = None,
+        max_mismatches: int = DEFAULT_BOWTIE_MISMATCHES,
     ):
-        """Initialize BWA-MEM2 analyzer.
+        """Initialize the analyzer.
 
         Args:
-            index_prefix: Path to BWA index
+            index_prefix: Path to the index built for ``aligner``
             mode: Analysis mode - "transcriptome" for long targets, "mirna_seed" for short targets
-            seed_length: BWA seed length parameter
-            min_score: Minimum alignment score
+            seed_length: BWA seed length parameter (ignored by bowtie)
+            min_score: Minimum alignment score (ignored by bowtie)
             max_hits: Maximum hits to return (``None`` = no limit / exhaustive)
             seed_start: Seed region start (1-based)
             seed_end: Seed region end (1-based)
-            aligner: Selected BWA executable (MEM2 by default).
+            aligner: ``bowtie`` (default for transcriptome mode), ``bwa-mem2`` (the default in the
+                opt-in BWA miRNA seed mode) or ``bwa-mem3``. bowtie is not valid for miRNA seed mode.
+            max_mismatches: Mismatch budget per site for bowtie (``-v``, end to end, no gaps).
         """
         self.index_prefix = str(index_prefix)
+        if aligner is None:
+            aligner = DEFAULT_ALIGNER if mode == "transcriptome" else "bwa-mem2"
         self.aligner = normalize_aligner(aligner)
+        if self.aligner == "bowtie" and mode == "mirna_seed":
+            raise ValueError("The BWA miRNA seed backend uses bwa-mem2; bowtie is the transcriptome aligner")
+        if not 0 <= max_mismatches <= 3:  # noqa: PLR2004 - bowtie 1 -v accepts 0..3
+            raise ValueError(f"max_mismatches must be between 0 and 3, got {max_mismatches}")
+        self.max_mismatches = max_mismatches
         self.mode = mode
         self.seed_length = seed_length
         self.min_score = min_score
@@ -1045,7 +1063,7 @@ class BwaAnalyzer:
             raise ValueError(f"Unknown mode: {mode}. Use 'transcriptome' or 'mirna_seed'")
 
     def analyze_sequences(self, sequences: dict[str, str]) -> list[dict[str, Any]]:
-        """Run BWA-MEM2 analysis on sequences.
+        """Run the selected aligner on sequences.
 
         Args:
             sequences: Dictionary of sequence name -> sequence
@@ -1060,7 +1078,7 @@ class BwaAnalyzer:
         temp_fasta_path = create_temp_fasta(analysis_sequences)
 
         try:
-            # Get absolute path to bwa-mem2 executable
+            # Absolute path to the selected aligner executable
             bwa_path = _get_executable_path(self.aligner)
             if not bwa_path:
                 raise FileNotFoundError(f"{self.aligner} executable not found in PATH")
@@ -1076,9 +1094,9 @@ class BwaAnalyzer:
             logger.info(f"{self.aligner} analysis completed: {len(results)} hits found")
 
         except subprocess.CalledProcessError as e:
-            logger.error(f"BWA-MEM2 failed: {e.stderr}")
+            logger.error(f"{self.aligner} failed: {e.stderr}")
         except subprocess.TimeoutExpired:
-            logger.error("BWA-MEM2 timed out")
+            logger.error("%s timed out", self.aligner)
         finally:
             Path(temp_fasta_path).unlink(missing_ok=True)
 
@@ -1087,7 +1105,7 @@ class BwaAnalyzer:
     def analyze_sequences_with_outcome(
         self, sequences: dict[str, str]
     ) -> tuple[list[dict[str, Any]], ExecutionOutcome]:
-        """Run BWA-MEM2 analysis, also reporting the #100 ``ExecutionOutcome`` contract.
+        """Run the selected aligner, also reporting the #100 ``ExecutionOutcome`` contract.
 
         Sibling to :meth:`analyze_sequences`, which keeps returning ``[]`` on an aligner failure so
         every existing caller's return shape stays untouched. That made a hard subprocess failure
@@ -1165,7 +1183,20 @@ class BwaAnalyzer:
         return {name: _normalize_nucleotide_sequence(seq) for name, seq in sequences.items()}
 
     def _build_bwa_command(self, bwa_path: str, temp_fasta_path: str) -> list[str]:
-        """Build BWA command based on analysis mode."""
+        """Build the aligner command for the selected backend and analysis mode."""
+        if self.aligner == "bowtie":
+            return [
+                bwa_path,
+                "-f",  # FASTA queries
+                "-a",  # every alignment, not the best one
+                "-v",
+                str(self.max_mismatches),  # end-to-end, at most N mismatches, no gaps, no seed
+                "--sam",
+                "--sam-nohead",
+                "-x",
+                self.index_prefix,
+                temp_fasta_path,
+            ]
         base_cmd = [
             bwa_path,
             "mem",
@@ -1310,7 +1341,7 @@ class BwaAnalyzer:
         return mismatch_positions, nm, offtarget_score
 
     def _parse_sam_output(self, sam_output: str, original_sequences: dict[str, str]) -> list[dict[str, Any]]:
-        """Parse SAM output from BWA-MEM2."""
+        """Parse SAM output from the selected aligner (bowtie or BWA)."""
         results, _processed_qnames = self._parse_sam_output_with_membership(sam_output, original_sequences)
         return results
 
@@ -1454,7 +1485,7 @@ class BwaAnalyzer:
 
 
 class OffTargetAnalysisManager:
-    """Manager class for comprehensive off-target analysis using BWA-MEM2."""
+    """Manager class for comprehensive off-target analysis (transcriptome aligner plus legacy BWA miRNA seed mode)."""
 
     def __init__(
         self,
@@ -1463,8 +1494,15 @@ class OffTargetAnalysisManager:
         mirna_path: str | Path | None = None,
         transcriptome_index: str | Path | None = None,
         mirna_index: str | Path | None = None,
+        aligner: str = DEFAULT_ALIGNER,
     ):
-        """Initialize the off-target analysis manager."""
+        """Initialize the off-target analysis manager.
+
+        ``aligner`` selects the backend the ``transcriptome_index`` was built for. ``mirna_index`` is
+        a BWA-MEM2 index used by the legacy index-based miRNA seed mode; the default miRNA screen
+        (``run_mirna_seed_analysis``) scans in-process and needs no index.
+        """
+        self.aligner = normalize_aligner(aligner)
         self.species = species
         self.transcriptome_path = Path(transcriptome_path) if transcriptome_path is not None else None
         self.mirna_path = Path(mirna_path) if mirna_path is not None else None
@@ -1476,7 +1514,7 @@ class OffTargetAnalysisManager:
         sequences: dict[str, str] | str | Path,
         output_prefix: str | Path,
     ) -> tuple[Path, Path]:
-        """Analyze miRNA off-targets using BWA-MEM2 in miRNA seed mode."""
+        """Analyze miRNA off-targets with the legacy BWA-MEM2 seed mode against ``mirna_index``."""
         if not self.mirna_index:
             raise ValueError("miRNA index not provided")
 
@@ -1498,14 +1536,14 @@ class OffTargetAnalysisManager:
         sequences: dict[str, str] | str | Path,
         output_prefix: str | Path,
     ) -> tuple[Path, Path]:
-        """Analyze transcriptome off-targets using BWA-MEM2 in transcriptome mode."""
+        """Analyze transcriptome off-targets with the configured aligner."""
         if not self.transcriptome_index:
             raise ValueError("Transcriptome index not provided")
 
         if isinstance(sequences, str | Path):
             sequences = parse_fasta_file(sequences)
 
-        analyzer = BwaAnalyzer(self.transcriptome_index, mode="transcriptome")
+        analyzer = BwaAnalyzer(self.transcriptome_index, mode="transcriptome", aligner=self.aligner)
         results = analyzer.analyze_sequences(sequences)
 
         output_path = Path(output_prefix)
@@ -1531,7 +1569,7 @@ class OffTargetAnalysisManager:
             results["mirna_hits"] = mirna_analyzer.analyze_sequences(sequences)
 
         if self.transcriptome_index:
-            transcriptome_analyzer = BwaAnalyzer(self.transcriptome_index, mode="transcriptome")
+            transcriptome_analyzer = BwaAnalyzer(self.transcriptome_index, mode="transcriptome", aligner=self.aligner)
             results["transcriptome_hits"] = transcriptome_analyzer.analyze_sequences(sequences)
 
         return results
@@ -1598,8 +1636,8 @@ def create_temp_fasta(sequences: dict[str, str]) -> str:
     return temp_path
 
 
-def build_bwa_index(fasta_file: str | Path, index_prefix: str | Path, *, aligner: str = "bwa-mem2") -> Path:
-    """Build an index with the selected BWA backend."""
+def build_bwa_index(fasta_file: str | Path, index_prefix: str | Path, *, aligner: str = DEFAULT_ALIGNER) -> Path:
+    """Build an index with the selected aligner (``bowtie-build`` or ``bwa-* index``)."""
     aligner_name = normalize_aligner(aligner)
     fasta_path = Path(fasta_file)
     index_prefix_path = Path(index_prefix)
@@ -1611,12 +1649,16 @@ def build_bwa_index(fasta_file: str | Path, index_prefix: str | Path, *, aligner
 
     index_prefix_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Get absolute path to bwa-mem2 executable
-    bwa_path = _get_executable_path(aligner_name)
+    # bowtie ships a separate builder; the BWA backends index through their own executable.
+    builder = "bowtie-build" if aligner_name == "bowtie" else aligner_name
+    bwa_path = _get_executable_path(builder)
     if not bwa_path:
-        raise FileNotFoundError(f"{aligner_name} executable not found in PATH")
+        raise FileNotFoundError(f"{builder} executable not found in PATH")
 
-    cmd = [bwa_path, "index", "-p", str(index_prefix_path), str(fasta_path)]
+    if aligner_name == "bowtie":
+        cmd = [bwa_path, "-q", str(fasta_path), str(index_prefix_path)]
+    else:
+        cmd = [bwa_path, "index", "-p", str(index_prefix_path), str(fasta_path)]
     _validate_command_args(cmd)
 
     try:
@@ -1633,7 +1675,7 @@ def build_bwa_index(fasta_file: str | Path, index_prefix: str | Path, *, aligner
         logger.error("%s index build failed: %s", aligner_name, e.stderr)
         raise
     except subprocess.TimeoutExpired:
-        logger.error("BWA-MEM2 index build timed out")
+        logger.error("%s index build timed out", aligner_name)
         raise
 
 
@@ -1648,6 +1690,12 @@ def validate_index_files(index_prefix: str | Path, tool: str = "bwa") -> bool:
 
     if tool in ("bwa", "bwa-mem2", "bwa-mem3"):
         required_extensions = [".amb", ".ann", ".bwt.2bit.64", ".pac"]
+    elif tool == "bowtie":
+        # bowtie-build writes .ebwt, or .ebwtl once the reference exceeds ~4 billion bases.
+        stems = (".1", ".2", ".3", ".4", ".rev.1", ".rev.2")
+        small = [f"{stem}.ebwt" for stem in stems]
+        large = [f"{stem}.ebwtl" for stem in stems]
+        required_extensions = small if all(_nonempty(index_path, ext) for ext in small) else large
     else:
         logger.warning(f"Unknown tool for index validation: {tool}")
         return False
@@ -1662,6 +1710,11 @@ def validate_index_files(index_prefix: str | Path, tool: str = "bwa") -> bool:
             return False
 
     return True
+
+
+def _nonempty(index_path: Path, extension: str) -> bool:
+    candidate = index_path.parent / f"{index_path.name}{extension}"
+    return candidate.is_file() and candidate.stat().st_size > 0
 
 
 # =============================================================================
@@ -1705,9 +1758,10 @@ def run_transcriptome_analysis_for_nextflow(
     sequences_file: str,
     transcriptome_index: str | Path,
     output_prefix: str | Path,
+    aligner: str = DEFAULT_ALIGNER,
 ) -> tuple[str, str, str]:
     """Nextflow-compatible function for transcriptome analysis."""
-    manager = OffTargetAnalysisManager(species=species, transcriptome_index=transcriptome_index)
+    manager = OffTargetAnalysisManager(species=species, transcriptome_index=transcriptome_index, aligner=aligner)
     output_root = Path(output_prefix)
 
     try:
@@ -1742,8 +1796,12 @@ def run_comprehensive_offtarget_analysis(
     max_hits: int | None = None,
     seed_start: int = 2,
     seed_end: int = 8,
+    aligner: str | None = None,
 ) -> tuple[str, str, str]:
-    """Run comprehensive off-target analysis for Nextflow integration."""
+    """Run comprehensive off-target analysis for Nextflow integration.
+
+    ``aligner`` defaults to bowtie for ``transcriptome``; ``mirna_seed`` mode needs a BWA aligner (bwa-mem2 by default).
+    """
     output_root = Path(output_prefix)
 
     try:
@@ -1758,6 +1816,7 @@ def run_comprehensive_offtarget_analysis(
             max_hits=max_hits,
             seed_start=seed_start,
             seed_end=seed_end,
+            aligner=aligner,
         )
 
         results = analyzer.analyze_sequences(sequences)
@@ -1816,26 +1875,28 @@ def run_bwa_alignment_analysis(
     seed_end: int = 8,
     *,
     evidence_dir: str | Path | None = None,
-    aligner: str = "bwa-mem2",
+    aligner: str = DEFAULT_ALIGNER,
+    max_mismatches: int = DEFAULT_BOWTIE_MISMATCHES,
 ) -> Path:
-    """Run BWA-MEM2 alignment analysis for candidate sequences using Pydantic models.
+    """Run the transcriptome alignment analysis for candidate sequences using Pydantic models.
 
     This is the main function called by OFFTARGET_ANALYSIS Nextflow module.
 
     Args:
         candidates_file: Path to FASTA file with candidate sequences
-        index_prefix: Path to BWA-MEM2 index prefix
+        index_prefix: Path to the index prefix built for ``aligner``
         species: Species identifier
         output_dir: Directory to write results
         max_hits: Maximum hits to report per candidate (``None`` = no limit / exhaustive)
-        bwa_k: BWA seed length parameter
-        bwa_T: BWA minimum score threshold
+        bwa_k: BWA seed length parameter (ignored by bowtie)
+        bwa_T: BWA minimum score threshold (ignored by bowtie)
         seed_start: Seed region start position (1-based)
         seed_end: Seed region end position (1-based)
         evidence_dir: When given, write a #100 transcriptome evidence envelope reporting whether
             this execution actually completed, additive and keyword-only so the ``.nf`` script
             block that calls this function by name is unaffected.
-        aligner: ``bwa-mem2`` (default) or the optional plain-mode ``bwa-mem3`` backend.
+        aligner: ``bowtie`` (default), ``bwa-mem2`` or the plain-mode ``bwa-mem3`` backend.
+        max_mismatches: Mismatch budget per site for bowtie (``-v``).
 
     Returns:
         Path to output directory containing results
@@ -1852,7 +1913,7 @@ def run_bwa_alignment_analysis(
     # Create unique output prefix for this candidate-species combination
     output_prefix = output_path / f"{candidate_id}_{species}"
 
-    # Run BWA-MEM2 analysis
+    # Run the transcriptome analysis with the selected aligner
     analyzer = BwaAnalyzer(
         index_prefix=index_prefix,
         mode="transcriptome",  # siRNA/miRNA screening is always transcriptome (#99)
@@ -1862,6 +1923,7 @@ def run_bwa_alignment_analysis(
         seed_start=seed_start,
         seed_end=seed_end,
         aligner=aligner,
+        max_mismatches=max_mismatches,
     )
 
     # The outcome-reporting path is only taken when a caller actually wants evidence: existing
@@ -1941,6 +2003,8 @@ def run_bwa_alignment_analysis(
         summary_dict["parameters"] = {
             "bwa_k": bwa_k,
             "bwa_T": bwa_T,
+            "aligner": analyzer.aligner,
+            "max_mismatches": max_mismatches if analyzer.aligner == "bowtie" else None,
             "max_hits": max_hits,
             "seed_start": seed_start,
             "seed_end": seed_end,
@@ -2118,7 +2182,7 @@ def aggregate_offtarget_results(  # noqa: PLR0912
             if missing_species:
                 f.write(
                     "No transcriptome alignment files were produced for the following species: "
-                    f"{', '.join(missing_species)}. This usually indicates the BWA-MEM2 indexing stage "
+                    f"{', '.join(missing_species)}. This usually indicates the index-building stage "
                     "ran out of memory.\n"
                 )
                 f.write(
@@ -2314,7 +2378,8 @@ def run_mirna_seed_analysis(  # noqa: PLR0912
         mirna_db: miRNA database name (mirgenedb, mirbase, etc.)
         mirna_species: List of species to analyze against
         output_dir: Directory to write results
-        backend: miRNA seed backend to use for analysis (pyahocorasick by default)
+        backend: miRNA seed backend (``pyahocorasick`` by default; ``exhaustive_python`` or the opt-in
+            ``bwa``, which needs a BWA-MEM2 index)
         seed_start: Seed region start position (1-based, default 2)
         seed_end: Seed region end position (1-based, default 8)
         reference_manifest: Optional versioned manifest of pinned local mature FASTA references.
@@ -2382,7 +2447,7 @@ def run_mirna_seed_analysis(  # noqa: PLR0912
                 index_prefix = db_fasta_path.with_suffix("")
                 if not validate_index_files(index_prefix, "bwa-mem2"):
                     logger.info(f"Building BWA index for {species} miRNA database")
-                    build_bwa_index(db_fasta_path, index_prefix)
+                    build_bwa_index(db_fasta_path, index_prefix, aligner="bwa-mem2")
 
                 analyzer = BwaAnalyzer(
                     index_prefix=index_prefix,

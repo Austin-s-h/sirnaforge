@@ -124,7 +124,10 @@ workflow SIRNA_OFFTARGET_ANALYSIS {
         references
             .filter { _species, _path, type -> type == 'index' }
             .map { species, index_path, _type ->
-                def index_files = ['.0123', '.amb', '.ann', '.bwt.2bit.64', '.pac']
+                // Members of every supported index flavour; the ones the selected aligner did not build are absent.
+                def index_files = ['.0123', '.amb', '.ann', '.bwt.2bit.64', '.pac',
+                                   '.1.ebwt', '.2.ebwt', '.3.ebwt', '.4.ebwt', '.rev.1.ebwt', '.rev.2.ebwt',
+                                   '.1.ebwtl', '.2.ebwtl', '.3.ebwtl', '.4.ebwtl', '.rev.1.ebwtl', '.rev.2.ebwtl']
                     .collect { suffix -> file("${index_path}${suffix}") }
                     .findAll { it.exists() }
                 [species, file(index_path).name, index_files]

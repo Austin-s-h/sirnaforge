@@ -118,6 +118,17 @@ Five offline variant-resolution runs were executed with the bundled FASTA (`exam
 - Summary: `docs/documented_workflows/variant_examples.json` (command, mode, min-af, resolved variants)
 - Reports: `docs/documented_workflows/*/logs/resolved_variants.json`
 
+Local VCF imports apply `--clinvar-filter-levels` to records identified by ClinVar
+INFO fields (`CLNSIG` or `ALLELEID`) or a ClinVar accession. The default admits
+Pathogenic, Likely pathogenic, and their combined classification. To include
+Benign records, add `Benign` to the comma-separated list. Missing, unsupported,
+or ambiguous clinical classifications stay unset and fail the ClinVar
+allowlist. The original VCF INFO values are retained on imported records.
+
+For multiallelic records, each ALT uses its own allele-specific `AF`, or its
+`AC` divided by the site-wide `AN` when AF is unavailable. Missing frequency
+evidence stays unset and bypasses the minimum-frequency filter.
+
 Example commands mirrored in the summary:
 
 ```bash
@@ -179,7 +190,7 @@ flowchart TD
     subgraph TXSCAN["Transcriptome scan — CONDITIONAL"]
         direction TB
         BIDX["BUILD_BWA_INDEX<br/>(only for FASTA inputs; indices reused as-is)"]
-        BIDX --> OT["OFFTARGET_ANALYSIS per species<br/>run_bwa_alignment_analysis()<br/>one BWA-MEM2 session, all candidates"]
+        BIDX --> OT["OFFTARGET_ANALYSIS per species<br/>run_bwa_alignment_analysis()<br/>one aligner session (bowtie by default), all candidates"]
         OT --> GHITS["Per-species alignments + seed_mismatches<br/>(species_analysis.tsv)"]
     end
 
@@ -201,7 +212,7 @@ flowchart TD
 
 Both scans compute `seed_mismatches` over the same seed window (guide positions 2–8), but
 they answer different questions: the transcriptome scan finds where a guide aligns in the
-target transcriptome (BWA-MEM2), while the miRNA scan asks whether a guide's seed mimics a
+target transcriptome (bowtie 1), while the miRNA scan asks whether a guide's seed mimics a
 known miRNA seed. Only seed-region matches count as miRNA hits; perfect matches elsewhere in
 a miRNA are kept as raw records for transparency but are not off-target hits. See
 [Models & Scoring](models_and_scoring.md) for the scoring details.
@@ -220,12 +231,12 @@ sirnaforge offtarget \
 Advanced: discover and run the embedded pipeline directly:
 
 ```bash
-PIPELINE_NF=$(uv run python -c "from sirnaforge.pipeline.nextflow.runner import NextflowRunner; print(NextflowRunner().get_main_workflow())")
+PIPELINE_NF=$(pixi run --locked -e dev python -c "from sirnaforge.pipeline.nextflow.runner import NextflowRunner; print(NextflowRunner().get_main_workflow())")
 nextflow run "$PIPELINE_NF" --help
 ```
 
 ## Developer Validation Notes
 
-For maintainers and advanced users validating the internal ZFN Nextflow bridge behavior (including `uv run --project ...` usage outside repository root), see:
+For maintainers and advanced users validating the internal ZFN Nextflow bridge behavior (including `pixi run --locked --manifest-path ... -e dev` usage outside repository root), see:
 
 - [ZFN Nextflow Bridge: Sanity Validation](developer/zfn_nextflow_bridge_validation.md)

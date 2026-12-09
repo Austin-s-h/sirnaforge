@@ -668,7 +668,7 @@ class OffTargetHitsSchema(DataFrameModel):
 class MiRNAAlignmentSchema(DataFrameModel):
     """Pandera schema for miRNA seed match alignment results (TSV/DataFrame).
 
-    Validates tabular data from BWA-MEM2 miRNA seed analysis.
+    Validates tabular data from miRNA seed analysis (in-process scanner by default; BWA-MEM2 opt-in).
     Each row represents one alignment between an siRNA candidate
     and a miRNA seed region.
 

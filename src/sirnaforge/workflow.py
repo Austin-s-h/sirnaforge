@@ -56,7 +56,7 @@ from sirnaforge.config.run_policy import (
     describe_parameters,
     resolve_run_policy,
 )
-from sirnaforge.core.aligner_backend import normalize_aligner
+from sirnaforge.core.aligner_backend import DEFAULT_ALIGNER, DEFAULT_BOWTIE_MISMATCHES, normalize_aligner
 from sirnaforge.core.design import (
     MiRNADesigner,
     SiRNADesigner,
@@ -513,7 +513,8 @@ class WorkflowConfig:
         transcript_seed_required_species: Sequence[str] = (),
         transcript_seed_scope: TranscriptSequenceScope | str = TranscriptSequenceScope.FULL_CDNA,
         max_transcript_seed_sites: int | None = None,
-        aligner: str = "bwa-mem2",
+        aligner: str = DEFAULT_ALIGNER,
+        bowtie_mismatches: int = DEFAULT_BOWTIE_MISMATCHES,
         report_mode: ReportMode = "auto",
         report_artifact_dir: Path | None = None,
         report_thresholds: ReportModeThresholds | None = None,
@@ -580,6 +581,9 @@ class WorkflowConfig:
         self.report_artifact_dir = report_artifact_dir
         self.report_thresholds = report_thresholds
         self.aligner = normalize_aligner(aligner)
+        if not 0 <= bowtie_mismatches <= 3:  # noqa: PLR2004 - bowtie 1 -v accepts 0..3
+            raise ValueError(f"bowtie_mismatches must be between 0 and 3, got {bowtie_mismatches}")
+        self.bowtie_mismatches = bowtie_mismatches
         self.nextflow_config: dict[str, Any] = dict(nextflow_config) if nextflow_config else {}
         configured_aligner = self.nextflow_config.get("aligner")
         if configured_aligner is not None and normalize_aligner(str(configured_aligner)) != self.aligner:
@@ -3417,6 +3421,7 @@ class SiRNAWorkflow:
             # Resolve the screening references once; repeat detection and Nextflow both reuse them
             # instead of each fetching/indexing their own copy.
             additional_params: dict[str, Any] = dict(self.config.nextflow_config)
+            self._apply_aligner_params(additional_params)
             if self.config.transcript_seed_species and not getattr(
                 self.config.design_params, "check_off_targets", True
             ):
@@ -4355,11 +4360,21 @@ class SiRNAWorkflow:
         additional_params["transcriptome_species"] = ",".join(self._screening_references.species)
         return True
 
+    def _apply_aligner_params(self, additional_params: dict[str, Any]) -> None:
+        """Hand the selected aligner (and bowtie's mismatch budget) to Nextflow.
+
+        Without this the pipeline falls back to its own config defaults, so ``--aligner`` and
+        ``--bowtie-mismatches`` would be accepted and silently ignored.
+        """
+        additional_params["aligner"] = self.config.aligner
+        if self.config.aligner == "bowtie":
+            additional_params["bowtie_mismatches"] = self.config.bowtie_mismatches
+
     @staticmethod
     def _plan_search_settings(additional_params: Mapping[str, Any]) -> dict[str, str | int | float | bool | None]:
         """The alignment settings a plan entry needs to be reproducible, as stated for this run."""
         settings: dict[str, str | int | float | bool | None] = {}
-        for key in ("aligner", "max_hits", "bwa_k", "bwa_T", "seed_start", "seed_end"):
+        for key in ("aligner", "bowtie_mismatches", "max_hits", "bwa_k", "bwa_T", "seed_start", "seed_end"):
             if key not in additional_params:
                 continue
             value = additional_params[key]
@@ -4489,7 +4504,7 @@ class SiRNAWorkflow:
         """
         if additional_params is None:
             additional_params = dict(self.config.nextflow_config)
-            additional_params["aligner"] = self.config.aligner
+            self._apply_aligner_params(additional_params)
             # Recorded before resolution, never after: see _record_screening_plan (#100).
             self._record_screening_plan(input_fasta, additional_params)
             has_transcriptome = await self._resolve_screening_references(additional_params)
@@ -7105,7 +7120,8 @@ async def run_sirna_workflow(
     transcript_seed_required_species: Sequence[str] = (),
     transcript_seed_scope: TranscriptSequenceScope | str = TranscriptSequenceScope.FULL_CDNA,
     max_transcript_seed_sites: int | None = None,
-    aligner: str = "bwa-mem2",
+    aligner: str = DEFAULT_ALIGNER,
+    bowtie_mismatches: int = DEFAULT_BOWTIE_MISMATCHES,
     report_mode: ReportMode = "auto",
     report_artifact_dir: Path | None = None,
     report_thresholds: ReportModeThresholds | None = None,
@@ -7137,7 +7153,9 @@ async def run_sirna_workflow(
         report_mode: HTML report layout selection; auto chooses from artifact size and row counts.
         report_artifact_dir: Optional destination for normalized report artifacts.
         report_thresholds: Optional deterministic auto-mode size and row-count limits.
-        aligner: Transcriptome alignment backend: bwa-mem2 or bwa-mem3 (plain mode).
+        aligner: Transcriptome alignment backend: bowtie (default), bwa-mem2 or bwa-mem3 (plain mode).
+        bowtie_mismatches: Mismatches bowtie may report per site (0-3, default 2). Each extra mismatch
+            multiplies the hits held and written; the gates read nm <= 2.
         mirna_database: miRNA reference database identifier
         mirna_species: miRNA reference species identifiers
         transcriptome_fasta: Path or URL to transcriptome FASTA for off-target analysis
@@ -7337,6 +7355,7 @@ async def run_sirna_workflow(
         mirna_species=mirna_species,
         mirna_reference_manifest=mirna_reference_manifest,
         aligner=aligner,
+        bowtie_mismatches=bowtie_mismatches,
         report_mode=report_mode,
         report_artifact_dir=report_artifact_dir,
         report_thresholds=report_thresholds,
@@ -7384,7 +7403,8 @@ async def run_offtarget_only_workflow(
     policy_config: Path | str | None = None,
     filter_actions: Mapping[str, Any] | None = None,
     mirna_reference_manifest: str | Path | None = None,
-    aligner: str = "bwa-mem2",
+    aligner: str = DEFAULT_ALIGNER,
+    bowtie_mismatches: int = DEFAULT_BOWTIE_MISMATCHES,
     **renamed: Any,
 ) -> dict[str, Any]:
     """Run off-target-only workflow for pre-designed siRNA candidates.
@@ -7402,7 +7422,9 @@ async def run_offtarget_only_workflow(
         transcriptome_indices: Comma-separated species:/index_prefix transcriptome references the
             caller has already built. Replaces automatic references while retaining explicit FASTAs.
         mirna_reference_manifest: Optional JSON manifest of pinned local mature miRNA references.
-        aligner: Transcriptome alignment backend: bwa-mem2 or bwa-mem3 (plain mode).
+        aligner: Transcriptome alignment backend: bowtie (default), bwa-mem2 or bwa-mem3 (plain mode).
+        bowtie_mismatches: Mismatches bowtie may report per site (0-3, default 2). Each extra mismatch
+            multiplies the hits held and written; the gates read nm <= 2.
         mirna_database: miRNA reference database identifier
         mirna_species: miRNA reference species identifiers
         transcriptome_fasta: Path or URL to transcriptome FASTA for off-target analysis
@@ -7551,6 +7573,7 @@ async def run_offtarget_only_workflow(
         mirna_species=mirna_species,
         mirna_reference_manifest=mirna_reference_manifest,
         aligner=aligner,
+        bowtie_mismatches=bowtie_mismatches,
         transcriptome_fasta=transcriptome_fasta,
         transcriptome_filter=transcriptome_filter,
         transcriptome_selection=transcriptome_selection,

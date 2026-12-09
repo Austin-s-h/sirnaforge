@@ -64,6 +64,7 @@ from sirnaforge.config.run_policy import (
     resolve_run_policy,
     switchable_filter_ids,
 )
+from sirnaforge.core.aligner_backend import DEFAULT_BOWTIE_MISMATCHES
 from sirnaforge.core.design import SiRNADesigner
 from sirnaforge.core.target_intent import TargetIntentRequest
 from sirnaforge.data.base import DatabaseType, FastaUtils, TranscriptInfo
@@ -1141,7 +1142,18 @@ def workflow(  # noqa: PLR0912
     report_mode: str = typer.Option(
         "auto", "--report-mode", help="Report mode: auto, compact_single_file, paged_single_file, data_backed."
     ),
-    aligner: str = typer.Option("bwa-mem2", "--aligner", help="Transcriptome aligner: bwa-mem2 or bwa-mem3."),
+    aligner: str = typer.Option(
+        "bowtie",
+        "--aligner",
+        help="Transcriptome aligner: bowtie (default; end-to-end mismatch search), bwa-mem2 or bwa-mem3.",
+    ),
+    bowtie_mismatches: int = typer.Option(
+        DEFAULT_BOWTIE_MISMATCHES,
+        "--bowtie-mismatches",
+        min=0,
+        max=3,
+        help="bowtie only: mismatches reported per site (default 2). Each extra mismatch multiplies hits, memory and table size.",
+    ),
     max_transcript_seed_sites: int | None = typer.Option(
         None,
         "--max-transcript-seed-sites",
@@ -1555,8 +1567,8 @@ def workflow(  # noqa: PLR0912
     reference policies, designs candidates, and then runs off-target analysis on
     the selected top candidates.
     """
-    if aligner not in {"bwa-mem2", "bwa-mem3"}:
-        _fail_with_config_error("--aligner must be bwa-mem2 or bwa-mem3")
+    if aligner not in {"bowtie", "bwa-mem2", "bwa-mem3"}:
+        _fail_with_config_error("--aligner must be bowtie, bwa-mem2 or bwa-mem3")
     if report_mode not in {"auto", "compact_single_file", "paged_single_file", "data_backed"}:
         _fail_with_config_error("--report-mode must be auto, compact_single_file, paged_single_file, or data_backed")
     # Resolve and validate the biological policy BEFORE anything creates a directory or a log file:
@@ -1820,6 +1832,7 @@ def workflow(  # noqa: PLR0912
                     max_transcript_seed_sites=max_transcript_seed_sites,
                     transcriptome_fasta=transcriptome_fasta,
                     aligner=aligner,
+                    bowtie_mismatches=bowtie_mismatches,
                     report_mode=cast(ReportMode, report_mode),
                     transcriptome_filter=transcriptome_filter,
                     transcriptome_selection=transcriptome_selection,
@@ -2047,7 +2060,18 @@ def offtarget(  # noqa: PLR0912
             "index was built from must be readable beside the prefix so hits can be resolved to genes."
         ),
     ),
-    aligner: str = typer.Option("bwa-mem2", "--aligner", help="Transcriptome aligner: bwa-mem2 or bwa-mem3."),
+    aligner: str = typer.Option(
+        "bowtie",
+        "--aligner",
+        help="Transcriptome aligner: bowtie (default; end-to-end mismatch search), bwa-mem2 or bwa-mem3.",
+    ),
+    bowtie_mismatches: int = typer.Option(
+        DEFAULT_BOWTIE_MISMATCHES,
+        "--bowtie-mismatches",
+        min=0,
+        max=3,
+        help="bowtie only: mismatches reported per site (default 2). Each extra mismatch multiplies hits, memory and table size.",
+    ),
     ortholog_mapping: Path | None = typer.Option(
         None,
         "--ortholog-mapping",
@@ -2080,8 +2104,8 @@ def offtarget(  # noqa: PLR0912
         - ``--offtarget-indices`` can override the indices used for alignment
           using ``species:/abs/path/index_prefix`` entries.
     """
-    if aligner not in {"bwa-mem2", "bwa-mem3"}:
-        _fail_with_config_error("--aligner must be bwa-mem2 or bwa-mem3")
+    if aligner not in {"bowtie", "bwa-mem2", "bwa-mem3"}:
+        _fail_with_config_error("--aligner must be bowtie, bwa-mem2 or bwa-mem3")
     # Policy first: an invalid threshold must not cost a FASTA read, a download or a directory.
     try:
         actions = _parse_filter_actions(filter_action)
@@ -2206,6 +2230,7 @@ def offtarget(  # noqa: PLR0912
                     nextflow_docker_image=nextflow_docker_image,
                     resolved_policy=policy,
                     aligner=aligner,
+                    bowtie_mismatches=bowtie_mismatches,
                 )
             )
 

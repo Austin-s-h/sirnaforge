@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from sirnaforge.config import DEFAULT_MIRNA_CANONICAL_SPECIES
-from sirnaforge.core.aligner_backend import normalize_aligner
+from sirnaforge.core.aligner_backend import DEFAULT_ALIGNER, DEFAULT_BOWTIE_MISMATCHES, normalize_aligner
 from sirnaforge.core.off_target import (
     aggregate_mirna_results,
     aggregate_offtarget_results,
@@ -87,15 +87,15 @@ def _staged_mirna_evidence(search_root: Path, destination: Path) -> list[Path]:
 
 
 def build_bwa_index_cli(
-    fasta_file: str, species: str, output_dir: str = ".", aligner: str = "bwa-mem2"
+    fasta_file: str, species: str, output_dir: str = ".", aligner: str = DEFAULT_ALIGNER
 ) -> dict[str, Any]:
-    """Build a BWA-family index for one screening reference.
+    """Build an index for one screening reference.
 
     Args:
         fasta_file: Path to input FASTA file
         species: Species identifier
         output_dir: Directory to write index files
-        aligner: Selected BWA-compatible backend (default: ``bwa-mem2``)
+        aligner: Selected backend (default: ``bowtie``)
 
     Returns:
         Dictionary with index prefix path
@@ -129,7 +129,8 @@ def offtarget_analysis_cli(
     bwa_T: int = 15,
     seed_start: int = 2,
     seed_end: int = 8,
-    aligner: str = "bwa-mem2",
+    aligner: str = DEFAULT_ALIGNER,
+    max_mismatches: int = DEFAULT_BOWTIE_MISMATCHES,
 ) -> dict[str, Any]:
     """Align one species' reference for OFFTARGET_ANALYSIS, or record that it could not be aligned.
 
@@ -144,15 +145,16 @@ def offtarget_analysis_cli(
 
     Args:
         species: Species identifier this reference belongs to
-        index_prefix: BWA-MEM2 index prefix as resolved for this species
+        index_prefix: Index prefix, built for ``aligner``, as resolved for this species
         candidates_file: FASTA of candidate guides to screen
         output_dir: Directory to write ``<species>_analysis.tsv`` and ``<species>_summary.json``
         max_hits: Maximum hits per candidate (``None`` = exhaustive)
-        bwa_k: BWA seed length
-        bwa_T: BWA minimum score threshold
+        bwa_k: BWA seed length (ignored by bowtie)
+        bwa_T: BWA minimum score threshold (ignored by bowtie)
         seed_start: Seed region start (1-based)
         seed_end: Seed region end (1-based)
-        aligner: Selected BWA-compatible backend (default: ``bwa-mem2``)
+        aligner: Selected backend (default: ``bowtie``)
+        max_mismatches: Mismatch budget per site for bowtie (``-v``)
 
     Returns:
         Dictionary with the per-species status and the published file paths
@@ -209,6 +211,7 @@ def offtarget_analysis_cli(
         seed_end=seed_end,
         evidence_dir=output_dir,
         aligner=aligner,
+        max_mismatches=max_mismatches,
     )
 
     # run_bwa_alignment_analysis names its outputs after the candidates file; the process declares
