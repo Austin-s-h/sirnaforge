@@ -200,7 +200,9 @@ def apply_variant_workflow(  # noqa: PLR0912
                 for candidate in alt_result.candidates:
                     if not overlaps(candidate, position):
                         continue
-                    candidate.id = f"{candidate.id}_ALT_{variant.chr}_{variant.pos}"
+                    candidate.id = (
+                        f"{candidate.id}_ALT_{variant.chr}_{variant.pos}_{variant.ref.upper()}_{variant.alt.upper()}"
+                    )
                     annotate_candidate_with_variant(candidate, variant, "alt", mode)
                     design_result.candidates.append(candidate)
 

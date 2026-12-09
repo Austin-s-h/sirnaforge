@@ -344,6 +344,55 @@ class TestVariantResolverVcf:
         # AC/AN should be converted to AF
         assert af_lookup["rsdemo2"] == pytest.approx(0.02)
 
+    def test_read_vcf_normalizes_clinvar_significance_and_applies_allowlist(self, tmp_path):
+        """Normalize the classification and apply the allowlist to ClinVar records."""
+        vcf = tmp_path / "clinvar.vcf"
+        vcf.write_text(
+            "##fileformat=VCFv4.2\n"
+            "##contig=<ID=chr1>\n"
+            '##INFO=<ID=CLNSIG,Number=.,Type=String,Description="Clinical significance">\n'
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+            "chr1\t100\t123\tA\tG\t.\tPASS\tCLNSIG=Benign\n"
+            "chr1\t200\t124\tC\tT\t.\tPASS\tCLNSIG=Pathogenic/Likely_pathogenic\n"
+            "chr1\t300\tVCV000000125.1\tA\tG\t.\tPASS\tCLNSIG=.\n"
+            "chr1\t400\trs126\tA\tG\t.\tPASS\t.\n"
+        )
+
+        default_records = VariantResolver(cache_dir=tmp_path / "cache").read_vcf(vcf)
+        assert [(record.pos, record.clinvar_significance) for record in default_records] == [
+            (200, ClinVarSignificance.PATHOGENIC_LIKELY_PATHOGENIC),
+            (400, None),
+        ]
+        assert default_records[1].sources == [VariantSource.LOCAL_VCF]
+
+        benign, local = VariantResolver(
+            cache_dir=tmp_path / "cache", clinvar_filters=[ClinVarSignificance.BENIGN]
+        ).read_vcf(vcf)
+        assert benign.pos == 100
+        assert benign.clinvar_significance is ClinVarSignificance.BENIGN
+        assert set(benign.sources) == {VariantSource.CLINVAR, VariantSource.LOCAL_VCF}
+        assert benign.af is None
+        assert local.pos == 400
+
+    def test_read_vcf_uses_alt_index_for_af_and_ac(self, tmp_path):
+        """Associate each frequency and count with its corresponding ALT."""
+        vcf = tmp_path / "multiallelic.vcf"
+        vcf.write_text(
+            "##fileformat=VCFv4.2\n"
+            "##contig=<ID=chr1>\n"
+            '##INFO=<ID=AF,Number=A,Type=Float,Description="Allele frequency">\n'
+            '##INFO=<ID=AC,Number=A,Type=Integer,Description="Allele count">\n'
+            '##INFO=<ID=AN,Number=1,Type=Integer,Description="Total allele count">\n'
+            "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n"
+            "chr1\t100\t.\tA\tC,G\t.\tPASS\tAF=0.1,0.3;AC=2,4;AN=10\n"
+            "chr1\t200\t.\tA\tC,G\t.\tPASS\tAF=.,.;AC=2,4;AN=10\n"
+            "chr1\t300\t.\tA\tC,G\t.\tPASS\tAF=0.15,.;AC=1,.;AN=10\n"
+        )
+        records = VariantResolver(min_af=0, cache_dir=tmp_path / "cache").read_vcf(vcf)
+        assert [record.alt for record in records] == ["C", "G"] * 3
+        assert [record.af for record in records[:-1]] == pytest.approx([0.1, 0.3, 0.2, 0.4, 0.15])
+        assert records[-1].af is None
+
 
 class TestVariantResolverInitialization:
     """Tests for VariantResolver initialization."""

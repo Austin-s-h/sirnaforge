@@ -34,6 +34,40 @@ logger = get_logger(__name__)
 _ENSEMBL_POPULATION_CODES = {"REMAINING": "OTH"}
 
 
+_VCF_CLINVAR_SIGNIFICANCE = {level.value.casefold(): level for level in ClinVarSignificance}
+_VCF_CLINVAR_SIGNIFICANCE["conflicting classifications of pathogenicity"] = ClinVarSignificance.CONFLICTING
+
+
+def _vcf_allele_info(record: pysam.VariantRecord, key: str, alt_index: int) -> Any:
+    """Read an ALT-associated INFO value according to the header cardinality."""
+    if key not in record.info:
+        return None
+    value = record.info[key]
+    number = record.header.info[key].number
+    if number in {"A", "R"}:
+        index = alt_index + (number == "R")
+        if isinstance(value, tuple):
+            return value[index] if index < len(value) else None
+        return value if index == 0 else None
+    if len(record.alts or ()) == 1:
+        if isinstance(value, tuple):
+            return value[0] if len(value) == 1 else None
+        return value
+    return None
+
+
+def _vcf_allele_frequency(record: pysam.VariantRecord, alt_index: int) -> float | None:
+    """Prefer the ALT's AF, falling back to its AC divided by the site-wide AN."""
+    af = _vcf_allele_info(record, "AF", alt_index)
+    if af is not None:
+        return af
+    ac = _vcf_allele_info(record, "AC", alt_index)
+    an = record.info.get("AN")
+    if isinstance(an, tuple):
+        an = an[0] if len(an) == 1 else None
+    return ac / an if ac is not None and an is not None and an > 0 else None
+
+
 class VariantResolver:
     """Resolve variant identifiers to VariantRecord using multiple databases with priority ordering.
 
@@ -746,53 +780,41 @@ class VariantResolver:
         variants: list[VariantRecord] = []
 
         try:
-            # Open VCF with pysam
-            vcf = pysam.VariantFile(str(vcf_path))
+            with pysam.VariantFile(str(vcf_path)) as vcf:
+                if not vcf.index:
+                    logger.warning("VCF file is not indexed; performance may be slow for large files")
 
-            # Check if indexed
-            if not vcf.index:
-                logger.warning("VCF file is not indexed; performance may be slow for large files")
+                for record in vcf:
+                    info = dict(record.info)
+                    sources = [VariantSource.LOCAL_VCF]
+                    if (
+                        "CLNSIG" in info
+                        or "ALLELEID" in info
+                        or re.fullmatch(r"(?:VCV|RCV|clinvar_)\d+(?:\.\d+)?", record.id or "", re.IGNORECASE)
+                    ):
+                        sources.append(VariantSource.CLINVAR)
+                    chrom = record.chrom if record.chrom.startswith("chr") else f"chr{record.chrom}"
 
-            for record in vcf:
-                # Process each alternate allele
-                for alt in record.alts or []:
-                    # Extract AF if available
-                    af: float | None = None
-                    if "AF" in record.info:
-                        af_values = record.info["AF"]
-                        af = af_values[0] if isinstance(af_values, list | tuple) else af_values
-                    elif "AC" in record.info and "AN" in record.info:
-                        # Calculate AF from AC/AN
-                        ac = record.info["AC"]
-                        an = record.info["AN"]
-                        ac_val: float = ac[0] if isinstance(ac, list | tuple) else ac
-                        an_val: float = an[0] if isinstance(an, list | tuple) else an
-                        if an_val > 0:
-                            af = ac_val / an_val
-
-                    # Normalize chromosome
-                    chrom = record.chrom
-                    if not chrom.startswith("chr"):
-                        chrom = f"chr{chrom}"
-
-                    variant = VariantRecord(
-                        id=record.id or None,
-                        chr=chrom,
-                        pos=record.pos,
-                        ref=str(record.ref),
-                        alt=str(alt),
-                        assembly=self.assembly,
-                        sources=[VariantSource.LOCAL_VCF],
-                        af=af,
-                        annotations={"vcf_info": dict(record.info)},
-                        provenance={"source": "local VCF", "file": str(vcf_path)},
-                    )
-
-                    # Apply filters
-                    if self._passes_filters(variant):
-                        variants.append(variant)
-
-            vcf.close()
+                    for alt_index, alt in enumerate(record.alts or ()):
+                        raw_significance = _vcf_allele_info(record, "CLNSIG", alt_index)
+                        significance = _VCF_CLINVAR_SIGNIFICANCE.get(
+                            (raw_significance or "").replace("_", " ").strip().casefold()
+                        )
+                        variant = VariantRecord(
+                            id=record.id or None,
+                            chr=chrom,
+                            pos=record.pos,
+                            ref=record.ref,
+                            alt=alt,
+                            assembly=self.assembly,
+                            sources=sources,
+                            clinvar_significance=significance,
+                            af=_vcf_allele_frequency(record, alt_index),
+                            annotations={"vcf_info": info},
+                            provenance={"source": "local VCF", "file": str(vcf_path)},
+                        )
+                        if self._passes_filters(variant):
+                            variants.append(variant)
 
         except Exception as e:
             logger.error(f"Error reading VCF file {vcf_path}: {e}")

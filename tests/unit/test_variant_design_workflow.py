@@ -1,5 +1,6 @@
 """Strict genomic-to-transcript mapping and allele-aware candidate pool behavior."""
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -10,6 +11,7 @@ from sirnaforge.data.variant_helpers import apply_variant_workflow, map_variant_
 from sirnaforge.models.sirna import DesignParameters, DesignResult, FilterCriteria, SiRNACandidate
 from sirnaforge.models.transcript_annotation import Interval, TranscriptAnnotation
 from sirnaforge.models.variant import VariantMode, VariantRecord
+from sirnaforge.workflow import SiRNAWorkflow, WorkflowConfig
 
 
 def _annotation(strand: int = 1) -> TranscriptAnnotation:
@@ -122,6 +124,39 @@ def test_both_keeps_reference_and_scores_alternate_full_context() -> None:
     assert result.candidates[0].targeted_alleles == ["ref"]
     assert result.candidates[1].targeted_alleles == ["alt"]
     assert result.candidates[1].passenger_sequence[1] == "T"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("shared_guide", [False, True])
+async def test_multiallelic_candidates_keep_distinct_screening_identity(tmp_path: Path, shared_guide: bool) -> None:
+    """Keep candidate IDs distinct even when the aligner sees a single shared guide."""
+    sequence = "A" * 30
+    transcript = SimpleNamespace(transcript_id="ENST1.2", sequence=sequence)
+    variants = [VariantRecord(chr="chr1", pos=201, ref="a", alt=alt) for alt in ("c", "g")]
+
+    def design_alt(edited_sequence: str, _transcript_id: str) -> DesignResult:
+        candidate = _candidate(6, edited_sequence)
+        if not shared_guide:
+            candidate.guide_sequence = edited_sequence[5:26]
+        return _result([candidate])
+
+    result = apply_variant_workflow(
+        _result([]), variants, [transcript], {"ENST1.2": _annotation()}, "target", design_alt
+    )
+    workflow = SiRNAWorkflow(
+        WorkflowConfig(output_dir=tmp_path, gene_query="FIXTURE", design_params=DesignParameters())
+    )
+    fasta = await workflow._prepare_offtarget_input(result.candidates)
+    ids = {candidate.id for candidate in result.candidates}
+    assert ids == {"guide_6_ALT_chr1_201_A_C", "guide_6_ALT_chr1_201_A_G"}
+    headers = {line[1:] for line in fasta.read_text().splitlines() if line.startswith(">")}
+    assert {candidate.screen_query_id for candidate in result.candidates} == headers
+    if shared_guide:
+        assert len(headers) == 1
+        assert {candidate.id for candidate in workflow._representative_to_candidates[headers.pop()]} == ids
+    else:
+        assert headers == ids
+        assert all(candidate.screen_query_id == candidate.id for candidate in result.candidates)
 
 
 def test_actual_designer_generates_target_allele_guides_and_avoid_excludes_site() -> None:

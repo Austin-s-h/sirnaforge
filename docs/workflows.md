@@ -118,6 +118,17 @@ Five offline variant-resolution runs were executed with the bundled FASTA (`exam
 - Summary: `docs/documented_workflows/variant_examples.json` (command, mode, min-af, resolved variants)
 - Reports: `docs/documented_workflows/*/logs/resolved_variants.json`
 
+Local VCF imports apply `--clinvar-filter-levels` to records identified by ClinVar
+INFO fields (`CLNSIG` or `ALLELEID`) or a ClinVar accession. The default admits
+Pathogenic, Likely pathogenic, and their combined classification. To include
+Benign records, add `Benign` to the comma-separated list. Missing, unsupported,
+or ambiguous clinical classifications stay unset and fail the ClinVar
+allowlist. The original VCF INFO values are retained on imported records.
+
+For multiallelic records, each ALT uses its own allele-specific `AF`, or its
+`AC` divided by the site-wide `AN` when AF is unavailable. Missing frequency
+evidence stays unset and bypasses the minimum-frequency filter.
+
 Example commands mirrored in the summary:
 
 ```bash
