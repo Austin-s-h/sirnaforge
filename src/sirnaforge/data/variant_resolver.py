@@ -38,7 +38,7 @@ _VCF_CLINVAR_SIGNIFICANCE = {level.value.casefold(): level for level in ClinVarS
 _VCF_CLINVAR_SIGNIFICANCE["conflicting classifications of pathogenicity"] = ClinVarSignificance.CONFLICTING
 
 
-def _vcf_allele_info(record: pysam.VariantRecord, key: str, alt_index: int) -> Any:
+def _vcf_allele_info(record: pysam.VariantRecord, key: str, alt_index: int) -> object:
     """Read an ALT-associated INFO value according to the header cardinality."""
     if key not in record.info:
         return None
@@ -59,15 +59,15 @@ def _vcf_allele_info(record: pysam.VariantRecord, key: str, alt_index: int) -> A
 def _vcf_allele_frequency(record: pysam.VariantRecord, alt_index: int) -> float | None:
     """Prefer the ALT's AF, falling back to its AC divided by the site-wide AN."""
     af = _vcf_allele_info(record, "AF", alt_index)
-    if af is not None:
+    if isinstance(af, int | float):
         return af
     ac = _vcf_allele_info(record, "AC", alt_index)
-    if ac is None or "AN" not in record.info:
+    if not isinstance(ac, int | float) or "AN" not in record.info:
         return None
     an = record.info["AN"]
     if isinstance(an, tuple):
         an = an[0] if len(an) == 1 else None
-    return ac / an if an is not None and an > 0 else None
+    return ac / an if isinstance(an, int | float) and an > 0 else None
 
 
 class VariantResolver:
@@ -808,7 +808,7 @@ class VariantResolver:
                             id=record.id or None,
                             chr=chrom,
                             pos=record.pos,
-                            ref=record.ref,
+                            ref=str(record.ref),
                             alt=alt,
                             assembly=self.assembly,
                             sources=sources,
