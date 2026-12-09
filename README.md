@@ -36,7 +36,7 @@
 | **🧬 Variant targeting** | Design and rank candidates against specific genetic variants with population AF filtering |
 | **🧾 Transcript annotations** | Ensembl REST or local GENCODE GTF / NCBI RefSeq GFF3/GTF models; local files record assembly and checksums |
 | **🌡️ Thermodynamic scoring** | ViennaRNA-based secondary structure prediction and stability analysis |
-| **🎯 Transcriptome Off-target analysis** | Transcriptome BWA-MEM2 `transcriptome` search with mismatch tolerance control |
+| **🎯 Transcriptome Off-target analysis** | Transcriptome search with bowtie 1 (exhaustive end-to-end mismatch search; BWA-MEM2/MEM3 selectable with `--aligner`) |
 | **🧬 miRNA seed avoidance** | MirGeneDB, miRBase, or both for mature-miRNA seed matching (positions 2-8; internal `pyahocorasick` default) |
 | **🔤 Smart species handling** | Accepts any format (common names, miRBase codes, scientific names) — auto-normalizes to canonical |
 | **⚙️ Nextflow pipeline** | Scalable, containerized execution for high-throughput analysis |
@@ -302,7 +302,7 @@ Gene Symbol → Transcript Retrieval → siRNA Design → Off-target Analysis �
 **Core Components:**
 - **Gene Search** — Multi-database transcript retrieval (Ensembl, RefSeq, GENCODE)
 - **Design Engine** — Thermodynamic scoring with ViennaRNA integration
-- **Off-target Analysis** — BWA-MEM2 transcriptome-wide alignment
+- **Off-target Analysis** — bowtie 1 transcriptome-wide search that reports every site within three mismatches, with mismatch positions
 - **Nextflow Pipeline** — Scalable containerized execution
 
 📖 **[Architecture documentation →](docs/developer/architecture.md)**
@@ -314,7 +314,7 @@ Gene Symbol → Transcript Retrieval → siRNA Design → Off-target Analysis �
 ### Docker Environment (Recommended)
 All dependencies included in the image:
 - Nextflow ≥25.04.0
-- BWA-MEM2 ≥2.2.1
+- bowtie 1.3.1 (default transcriptome aligner); BWA-MEM2 ≥2.2.1 (miRNA seed search, optional transcriptome aligner)
 - SAMtools ≥1.19.2
 - ViennaRNA ≥2.7.0
 - Python 3.10-3.12

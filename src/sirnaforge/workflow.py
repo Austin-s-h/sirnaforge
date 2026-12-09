@@ -56,7 +56,7 @@ from sirnaforge.config.run_policy import (
     describe_parameters,
     resolve_run_policy,
 )
-from sirnaforge.core.aligner_backend import normalize_aligner
+from sirnaforge.core.aligner_backend import DEFAULT_ALIGNER, normalize_aligner
 from sirnaforge.core.design import (
     MiRNADesigner,
     SiRNADesigner,
@@ -513,7 +513,7 @@ class WorkflowConfig:
         transcript_seed_required_species: Sequence[str] = (),
         transcript_seed_scope: TranscriptSequenceScope | str = TranscriptSequenceScope.FULL_CDNA,
         max_transcript_seed_sites: int | None = None,
-        aligner: str = "bwa-mem2",
+        aligner: str = DEFAULT_ALIGNER,
         report_mode: ReportMode = "auto",
         report_artifact_dir: Path | None = None,
         report_thresholds: ReportModeThresholds | None = None,
@@ -7105,7 +7105,7 @@ async def run_sirna_workflow(
     transcript_seed_required_species: Sequence[str] = (),
     transcript_seed_scope: TranscriptSequenceScope | str = TranscriptSequenceScope.FULL_CDNA,
     max_transcript_seed_sites: int | None = None,
-    aligner: str = "bwa-mem2",
+    aligner: str = DEFAULT_ALIGNER,
     report_mode: ReportMode = "auto",
     report_artifact_dir: Path | None = None,
     report_thresholds: ReportModeThresholds | None = None,
@@ -7137,7 +7137,7 @@ async def run_sirna_workflow(
         report_mode: HTML report layout selection; auto chooses from artifact size and row counts.
         report_artifact_dir: Optional destination for normalized report artifacts.
         report_thresholds: Optional deterministic auto-mode size and row-count limits.
-        aligner: Transcriptome alignment backend: bwa-mem2 or bwa-mem3 (plain mode).
+        aligner: Transcriptome alignment backend: bowtie (default), bwa-mem2 or bwa-mem3 (plain mode).
         mirna_database: miRNA reference database identifier
         mirna_species: miRNA reference species identifiers
         transcriptome_fasta: Path or URL to transcriptome FASTA for off-target analysis
@@ -7384,7 +7384,7 @@ async def run_offtarget_only_workflow(
     policy_config: Path | str | None = None,
     filter_actions: Mapping[str, Any] | None = None,
     mirna_reference_manifest: str | Path | None = None,
-    aligner: str = "bwa-mem2",
+    aligner: str = DEFAULT_ALIGNER,
     **renamed: Any,
 ) -> dict[str, Any]:
     """Run off-target-only workflow for pre-designed siRNA candidates.
@@ -7402,7 +7402,7 @@ async def run_offtarget_only_workflow(
         transcriptome_indices: Comma-separated species:/index_prefix transcriptome references the
             caller has already built. Replaces automatic references while retaining explicit FASTAs.
         mirna_reference_manifest: Optional JSON manifest of pinned local mature miRNA references.
-        aligner: Transcriptome alignment backend: bwa-mem2 or bwa-mem3 (plain mode).
+        aligner: Transcriptome alignment backend: bowtie (default), bwa-mem2 or bwa-mem3 (plain mode).
         mirna_database: miRNA reference database identifier
         mirna_species: miRNA reference species identifiers
         transcriptome_fasta: Path or URL to transcriptome FASTA for off-target analysis

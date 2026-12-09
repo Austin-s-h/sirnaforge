@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **bowtie 1 is now the default transcriptome aligner** (`--aligner bowtie`; `bwa-mem2` and `bwa-mem3`
+  remain selectable). bowtie searches end to end, so it reports every site within the mismatch budget
+  (`-v 3` by default, Nextflow `--bowtie_mismatches`) together with its mismatch positions. Sites are
+  full-length and ungapped, so clipped alignments no longer occur in the transcriptome screen.
+  The `bwa_k`/`bwa_T` settings apply to the BWA backends only. The miRNA seed search still uses BWA-MEM2.
+- Index prefixes are per aligner (`<species>_bowtie_index`). Existing BWA indices are not reused for
+  bowtie; they are rebuilt on first use, or pass `--aligner bwa-mem2` to keep using them.
+  Prebuilt `--transcriptome-indices` must be `bowtie-build` indices unless `--aligner` says otherwise.
+- The image and Pixi environment now include bowtie 1.3.1 (`pixi.lock` must be regenerated).
+
+### Fixed
+
+- **Mismatched off-target sites were largely not found.** The seed-and-extend aligners used until now
+  only report a site that shares a long exact stretch with the guide (about 17 nt in practice), so most
+  one-mismatch and nearly all two-mismatch sites were missing from the transcriptome screen, and the
+  `nm <= 2` counts and gates that read them were under-counted. The new default finds all of them; a
+  planted-site regression test covers every one- and two-mismatch layout on both strands.
+  Transcriptome screens run with 0.8.x should be re-run.
+
 ## [0.8.1] - 2026-11-22
 
 ### Added

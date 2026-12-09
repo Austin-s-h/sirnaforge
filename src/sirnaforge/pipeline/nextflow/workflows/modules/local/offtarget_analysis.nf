@@ -45,7 +45,8 @@ result = offtarget_analysis_cli(
     bwa_T=${bwa_T},
     seed_start=${seed_start},
     seed_end=${seed_end},
-    aligner='${params.aligner ?: 'bwa-mem2'}'
+    aligner='${params.aligner ?: 'bowtie'}',
+    max_mismatches=${params.bowtie_mismatches ?: 3}
 )
 
 print(f"Batch analysis for ${species}: {result['status']}")
@@ -56,7 +57,7 @@ PYEOF
     cat <<-END_VERSIONS > versions.yml
 "${task.process}":
     python: \$(python --version | sed 's/Python //g')
-    ${params.aligner ?: 'bwa-mem2'}: \$(if [ "${params.aligner ?: 'bwa-mem2'}" = "bwa-mem3" ]; then bwa-mem3 version 2>/dev/null | head -n1; else bwa-mem2 version 2>&1 | tail -n1 || echo 'not available'; fi)
+    ${params.aligner ?: 'bowtie'}: \$(case "${params.aligner ?: 'bowtie'}" in bowtie) bowtie --version 2>&1 | sed -n 's/.* version //p' | head -n1 ;; bwa-mem3) bwa-mem3 version 2>/dev/null | head -n1 ;; *) bwa-mem2 version 2>&1 | tail -n1 ;; esac)
 END_VERSIONS
     """
 
@@ -98,7 +99,7 @@ EVIDENCE
     cat <<-END_VERSIONS > versions.yml
 "${task.process}":
     python: \$(python --version | sed 's/Python //g')
-    ${params.aligner ?: 'bwa-mem2'}: \$(if [ "${params.aligner ?: 'bwa-mem2'}" = "bwa-mem3" ]; then bwa-mem3 version 2>/dev/null | head -n1; else bwa-mem2 version 2>&1 | tail -n1 || echo 'not available'; fi)
+    ${params.aligner ?: 'bowtie'}: \$(case "${params.aligner ?: 'bowtie'}" in bowtie) bowtie --version 2>&1 | sed -n 's/.* version //p' | head -n1 ;; bwa-mem3) bwa-mem3 version 2>/dev/null | head -n1 ;; *) bwa-mem2 version 2>&1 | tail -n1 ;; esac)
 END_VERSIONS
     """
 }

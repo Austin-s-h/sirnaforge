@@ -1238,7 +1238,7 @@ def test_an_unstamped_index_is_named_unattested_rather_than_assumed_good(tmp_pat
     assert index["state"] == "no_stamp_for_this_index"
     assert index["members"] == []
     assert index["built_from_digest"] is None
-    assert index["aligner"] == "bwa-mem2"
+    assert index["aligner"] == "bowtie"
     assert index["aligner_version"]["value"] is None
     assert index["aligner_version"]["state"] == "index_build_version_not_recorded"
     assert len(index["reason"]) >= 20

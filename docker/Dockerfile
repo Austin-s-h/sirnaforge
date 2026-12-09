@@ -52,7 +52,7 @@ USER sirnauser
 WORKDIR /home/sirnauser
 RUN --network=none nextflow -version
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-    CMD sirnaforge version && nextflow -version && bwa-mem2 version && bwa-mem3 version && samtools --version && RNAfold --version
+    CMD sirnaforge version && nextflow -version && bowtie --version && bwa-mem2 version && bwa-mem3 version && samtools --version && RNAfold --version
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD []
 LABEL org.opencontainers.image.title="siRNAforge" \

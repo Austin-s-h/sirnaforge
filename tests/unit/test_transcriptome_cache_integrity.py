@@ -63,7 +63,7 @@ def test_filtered_transcriptome_does_not_hijack_unfiltered_cache_entry(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An unfiltered request must keep returning the full transcriptome after a filtered run."""
-    manager = TranscriptomeManager(cache_dir=tmp_path, auto_build_indices=False)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path, auto_build_indices=False)
     calls: list[Path] = []
     monkeypatch.setattr(manager, "_download_to_path", _fake_downloader(MIXED_BIOTYPE_FASTA, calls))
 
@@ -86,7 +86,7 @@ def test_filtered_cache_poisoning_does_not_persist_across_processes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A fresh manager must not inherit a filtered entry as the base source's cache entry."""
-    first = TranscriptomeManager(cache_dir=tmp_path, auto_build_indices=False)
+    first = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path, auto_build_indices=False)
     calls: list[Path] = []
     monkeypatch.setattr(first, "_download_to_path", _fake_downloader(MIXED_BIOTYPE_FASTA, calls))
 
@@ -94,7 +94,7 @@ def test_filtered_cache_poisoning_does_not_persist_across_processes(
     assert first.get_filtered_transcriptome("ensembl_human_cdna", ["protein_coding"], build_index=False) is not None
     first._save_metadata()
 
-    second = TranscriptomeManager(cache_dir=tmp_path, auto_build_indices=False)
+    second = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path, auto_build_indices=False)
     monkeypatch.setattr(second, "_download_to_path", _fake_downloader(MIXED_BIOTYPE_FASTA, calls))
 
     result = second.get_transcriptome("ensembl_human_cdna", build_index=False)
@@ -106,7 +106,7 @@ def test_filtered_cache_poisoning_does_not_persist_across_processes(
 @pytest.mark.unit
 def test_repeated_filtering_does_not_compound(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Filtering twice must filter the full reference again, not the previous filtered output."""
-    manager = TranscriptomeManager(cache_dir=tmp_path, auto_build_indices=False)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path, auto_build_indices=False)
     calls: list[Path] = []
     monkeypatch.setattr(manager, "_download_to_path", _fake_downloader(MIXED_BIOTYPE_FASTA, calls))
 
@@ -170,7 +170,7 @@ def test_legacy_poisoned_metadata_is_repaired_on_load(tmp_path: Path, monkeypatc
         encoding="utf-8",
     )
 
-    manager = TranscriptomeManager(cache_dir=tmp_path, auto_build_indices=False)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path, auto_build_indices=False)
 
     def _fail_download(*args: Any, **kwargs: Any) -> bool:  # noqa: ARG001
         raise AssertionError("download should not be needed; the base artifact is cached")
@@ -202,12 +202,12 @@ def test_deferred_indexing_reuses_a_complete_trusted_cache(tmp_path: Path, monke
     """Disabling automatic builds must retain the fast path for already prepared indices."""
     source = tmp_path / "source.fa"
     source.write_text(OLD_CONTENT)
-    builder = TranscriptomeManager(cache_dir=tmp_path / "cache")
+    builder = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path / "cache")
     _fake_index_builder(builder, monkeypatch)
     built = builder.get_custom_transcriptome(source)
     assert built and built.get("index")
 
-    deferred = TranscriptomeManager(cache_dir=tmp_path / "cache", auto_build_indices=False)
+    deferred = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path / "cache", auto_build_indices=False)
     result = deferred.get_custom_transcriptome(source)
     assert result and result.get("index") == built["index"]
 
@@ -220,7 +220,7 @@ def test_deferred_indexing_reuses_a_complete_trusted_cache(tmp_path: Path, monke
 @pytest.mark.unit
 def test_refreshed_transcriptome_rebuilds_stale_index(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """A re-download must invalidate the index built from the previous content."""
-    manager = TranscriptomeManager(cache_dir=tmp_path)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path)
     _fake_index_builder(manager, monkeypatch)
     calls: list[Path] = []
 
@@ -240,7 +240,7 @@ def test_refreshed_transcriptome_rebuilds_stale_index(tmp_path: Path, monkeypatc
 @pytest.mark.unit
 def test_expired_cache_refresh_rebuilds_stale_index(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """TTL-driven re-download must invalidate the index too, without force_refresh."""
-    manager = TranscriptomeManager(cache_dir=tmp_path)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path)
     _fake_index_builder(manager, monkeypatch)
     calls: list[Path] = []
 
@@ -260,7 +260,7 @@ def test_expired_cache_refresh_rebuilds_stale_index(tmp_path: Path, monkeypatch:
 @pytest.mark.unit
 def test_unchanged_content_keeps_existing_index(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Re-downloading identical bytes must reuse the index instead of rebuilding it."""
-    manager = TranscriptomeManager(cache_dir=tmp_path)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path)
     _fake_index_builder(manager, monkeypatch)
     calls: list[Path] = []
 
@@ -299,7 +299,7 @@ def test_filtered_transcriptome_refilters_when_base_release_changes(
     recorded link to the base bytes it is served forever - screening against a
     transcript set that no longer exists.
     """
-    manager = TranscriptomeManager(cache_dir=tmp_path)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path)
     _fake_index_builder(manager, monkeypatch)
     calls: list[Path] = []
 
@@ -327,7 +327,7 @@ def test_filtered_transcriptome_reuses_cache_when_base_is_unchanged(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An unchanged base must not trigger re-filtering or an index rebuild."""
-    manager = TranscriptomeManager(cache_dir=tmp_path)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path)
     _fake_index_builder(manager, monkeypatch)
     calls: list[Path] = []
     monkeypatch.setattr(manager, "_download_to_path", _fake_downloader(MIXED_BIOTYPE_FASTA, calls))
@@ -360,13 +360,13 @@ def test_filter_qualified_uri_survives_a_reload(tmp_path: Path, monkeypatch: pyt
     `_load_metadata` keeps backfilling it, the separation only holds in-process.
     """
     source = TranscriptomeManager.SOURCES["ensembl_human_cdna"]
-    first = TranscriptomeManager(cache_dir=tmp_path, auto_build_indices=False)
+    first = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path, auto_build_indices=False)
     calls: list[Path] = []
     monkeypatch.setattr(first, "_download_to_path", _fake_downloader(MIXED_BIOTYPE_FASTA, calls))
     assert first.get_filtered_transcriptome("ensembl_human_cdna", ["protein_coding"], build_index=False) is not None
     first._save_metadata()
 
-    second = TranscriptomeManager(cache_dir=tmp_path, auto_build_indices=False)
+    second = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path, auto_build_indices=False)
 
     base_key = source.cache_key()
     filtered_key = f"{base_key}_protein_coding"
@@ -384,7 +384,7 @@ def test_file_already_in_cache_dir_rebuilds_index_when_content_changes(
     `_handle_cached_file` names the index from the file *stem* while the cache key is
     content-derived, so the new content lands on the previous content's index prefix.
     """
-    manager = TranscriptomeManager(cache_dir=tmp_path, local_content_dedupe=dedupe)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path, local_content_dedupe=dedupe)
     _fake_index_builder(manager, monkeypatch)
     in_cache = manager.cache_dir / "transcripts.fa"
     in_cache.write_text(OLD_CONTENT, encoding="utf-8")
@@ -407,7 +407,7 @@ def test_edited_local_fasta_refreshes_cached_copy_and_index(tmp_path: Path, monk
     `_cache_local_file` only copied when the destination was missing, so a user editing
     their own FASTA silently kept designing against the first version they ever ran.
     """
-    manager = TranscriptomeManager(cache_dir=tmp_path / "cache", local_content_dedupe=False)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path / "cache", local_content_dedupe=False)
     _fake_index_builder(manager, monkeypatch)
     local_fasta = tmp_path / "mine.fa"
     local_fasta.write_text(OLD_CONTENT, encoding="utf-8")
@@ -428,7 +428,7 @@ def test_edited_local_fasta_refreshes_cached_copy_and_index(tmp_path: Path, monk
 @pytest.mark.unit
 def test_clean_cache_removes_every_bwa_mem2_index_file(tmp_path: Path) -> None:
     """Index cleanup must cover .0123, which bwa-mem2 writes but validation ignores."""
-    manager = TranscriptomeManager(cache_dir=tmp_path, auto_build_indices=False)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path, auto_build_indices=False)
     fasta = manager.cache_dir / "retired.fa"
     fasta.write_text(OLD_CONTENT, encoding="utf-8")
     index_prefix = manager.cache_dir / "retired_index"
@@ -453,7 +453,7 @@ def test_index_removal_survives_unwritable_cache_parent(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
     """A read-only cache parent must not turn index cleanup into a crashed run."""
-    manager = TranscriptomeManager(cache_dir=tmp_path, auto_build_indices=False)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path, auto_build_indices=False)
     index_prefix = manager.cache_dir / "locked_index"
     index_prefix.touch()
     for suffix in BWA_INDEX_SUFFIXES:
@@ -496,7 +496,7 @@ def test_undeletable_stale_index_is_not_served(
     "using cached index" decision live in different methods: logging the failure and
     then handing the same files out anyway is the corruption this branch exists to stop.
     """
-    manager = TranscriptomeManager(cache_dir=tmp_path)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path)
     _fake_index_builder(manager, monkeypatch)
     calls: list[Path] = []
 
@@ -530,7 +530,7 @@ def test_undeletable_stale_index_stays_refused_in_a_later_process(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The refusal must be persisted, not just remembered by the manager that saw it."""
-    first_manager = TranscriptomeManager(cache_dir=tmp_path)
+    first_manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path)
     _fake_index_builder(first_manager, monkeypatch)
     calls: list[Path] = []
 
@@ -546,7 +546,7 @@ def test_undeletable_stale_index_stays_refused_in_a_later_process(
 
     # A later run finds the cache entry valid and in-TTL, so it never re-reconciles;
     # only the persisted refusal keeps it from adopting the leftovers.
-    second_manager = TranscriptomeManager(cache_dir=tmp_path)
+    second_manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path)
     _fake_index_builder(second_manager, monkeypatch)
     monkeypatch.setattr(second_manager, "_download_to_path", _fake_downloader(NEW_CONTENT, calls))
 
@@ -562,7 +562,7 @@ def test_index_is_rebuilt_once_the_undeletable_leftovers_are_gone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Refusing the prefix must be recoverable, not a permanent loss of indexing."""
-    manager = TranscriptomeManager(cache_dir=tmp_path)
+    manager = TranscriptomeManager(aligner="bwa-mem2", cache_dir=tmp_path)
     _fake_index_builder(manager, monkeypatch)
     calls: list[Path] = []
 

@@ -197,7 +197,7 @@ DOCKER_TEST_IMAGE ?= $(DOCKER_IMAGE):$(VERSION)-test
 .PHONY: docker-smoke
 docker-smoke: docker-ensure ## Smoke-test the runtime image offline as an arbitrary UID
 	docker run --rm $(DOCKER_TEST_RESOURCE_FLAGS) --network none --user 12345:12345 $(DOCKER_IMAGE):latest \
-		bash -ec 'nextflow -version; bwa-mem2 version; bwa-mem3 version; samtools --version; RNAfold --version; \
+		bash -ec 'nextflow -version; bowtie --version; bwa-mem2 version; bwa-mem3 version; samtools --version; RNAfold --version; \
 		python -c "import Bio, RNA, fm_index, numpy, pandas, pyarrow, pysam, sirnaforge"; \
 		for tool in pytest jupyter sphinx-build; do if command -v "$$tool"; then exit 1; fi; done; sirnaforge version'
 

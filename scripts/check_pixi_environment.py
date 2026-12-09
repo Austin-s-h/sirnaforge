@@ -59,6 +59,7 @@ def verify_application() -> None:
     for tool, package in {
         "nextflow": "nextflow",
         "java": "openjdk",
+        "bowtie": "bowtie",
         "bwa-mem2": "bwa-mem2",
         "bwa-mem3": "bwa-mem3",
         "samtools": "samtools",

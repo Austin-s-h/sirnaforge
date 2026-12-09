@@ -36,14 +36,15 @@ from pathlib import Path
 from typing import Any
 
 from sirnaforge import __version__
+from sirnaforge.core.aligner_backend import DEFAULT_ALIGNER
 from sirnaforge.utils.cache_utils import read_artifact_stamp
 from sirnaforge.utils.hashing import file_sha256
 
 PROVENANCE_SCHEMA_VERSION = "1.0"
 REPORT_MANIFEST_SCHEMA_VERSION = "1.0"
 
-#: Default transcriptome backend. Individual runs may select the optional MEM3 backend.
-ALIGNER_NAME = "bwa-mem2"
+#: Default transcriptome backend. Individual runs may select a BWA backend instead.
+ALIGNER_NAME = DEFAULT_ALIGNER
 
 #: Digests recorded by ``cache_utils`` are md5, while ``manifest.files.*`` is sha256. Republishing
 #: one beside the other without naming the algorithm invites a false mismatch.
@@ -464,7 +465,11 @@ def _aligner_identity(name: str) -> dict[str, Any]:
         }
     try:
         result = subprocess.run(  # nosec B603
-            [executable, "version"], capture_output=True, text=True, timeout=10, check=True
+            [executable, "--version" if name == "bowtie" else "version"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
         )
         version_lines = (result.stdout or result.stderr).strip().splitlines()
         if not version_lines:

@@ -12,6 +12,7 @@ show_environment() {
     echo "📦 Available tools:"
     echo "  • $(sirnaforge version 2>/dev/null || echo 'not available')"
     echo "  • nextflow: $(nextflow -version 2>/dev/null | head -n1 || echo 'not available')"
+    echo "  • bowtie: $(bowtie --version 2>/dev/null | head -n1 || echo 'not available')"
     echo "  • bwa-mem2: $(bwa-mem2 version 2>/dev/null | head -n1 || echo 'not available')"
     echo "  • samtools: $(samtools --version 2>/dev/null | head -n1 || echo 'not available')"
     echo "  • ViennaRNA: $(RNAfold --version 2>/dev/null | head -n1 || echo 'not available')"

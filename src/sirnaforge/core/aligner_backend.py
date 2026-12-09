@@ -10,12 +10,21 @@ from typing import Literal
 
 from sirnaforge.utils.subprocess_utils import _get_executable_path
 
-AlignerName = Literal["bwa-mem2", "bwa-mem3"]
+AlignerName = Literal["bowtie", "bwa-mem2", "bwa-mem3"]
+
+#: Default transcriptome aligner. bowtie 1 searches end to end (``-v``), so every site within the
+#: mismatch budget is reported, with its mismatch positions; the BWA backends are seed-and-extend.
+DEFAULT_ALIGNER: AlignerName = "bowtie"
+
+#: Mismatches bowtie 1 may report per site (``-v``). The gates read ``nm <= 2``; one more keeps
+#: three-mismatch sites visible in the descriptive counts at negligible cost.
+DEFAULT_BOWTIE_MISMATCHES = 3
+SUPPORTED_ALIGNERS: tuple[AlignerName, ...] = ("bowtie", "bwa-mem2", "bwa-mem3")
 
 
 @dataclass(frozen=True, slots=True)
 class AlignerBackend:
-    """Executable and index contract for one supported BWA implementation."""
+    """Executable and index contract for one supported aligner."""
 
     name: AlignerName
     version: str
@@ -24,12 +33,12 @@ class AlignerBackend:
 
 def normalize_aligner(value: str) -> AlignerName:
     """Validate a public backend selector."""
-    if value not in ("bwa-mem2", "bwa-mem3"):
-        raise ValueError(f"Unsupported aligner {value!r}; choose 'bwa-mem2' or 'bwa-mem3'")
-    return value  # type: ignore[return-value]
+    if value not in SUPPORTED_ALIGNERS:
+        raise ValueError(f"Unsupported aligner {value!r}; choose 'bowtie', 'bwa-mem2' or 'bwa-mem3'")
+    return value
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def get_aligner_version(name: str) -> str | None:
     """Read the selected executable's version banner, or None when it is unavailable."""
     backend = normalize_aligner(name)
@@ -38,11 +47,19 @@ def get_aligner_version(name: str) -> str | None:
         return None
     try:
         completed = subprocess.run(  # nosec B603
-            [executable, "version"], capture_output=True, text=True, timeout=10, check=True
+            [executable, "--version" if backend == "bowtie" else "version"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
         )
     except (OSError, subprocess.SubprocessError):
         return None
     output = (completed.stdout or completed.stderr).strip()
+    if backend == "bowtie":
+        # "bowtie-align-s version 1.3.1" on the first line.
+        banner = re.search(r"(?m)^\S+ version (\d+(?:\.\d+)+)", output)
+        return banner.group(1) if banner else (output.splitlines()[0] if output else None)
     match = re.search(r"(?m)^(\d+(?:\.\d+)+(?:[-+][\w.-]+)?)$", output)
     return match.group(1) if match else (output.splitlines()[0] if output else None)
 

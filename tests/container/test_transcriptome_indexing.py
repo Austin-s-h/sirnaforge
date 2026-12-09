@@ -57,7 +57,7 @@ class TestBWAIndexBuilding:
         index_prefix = tmp_path / "test_index"
 
         # Build index
-        result = build_bwa_index(tiny_transcriptome, index_prefix)
+        result = build_bwa_index(tiny_transcriptome, index_prefix, aligner="bwa-mem2")
 
         # Verify index files exist
         assert result == index_prefix
@@ -72,7 +72,7 @@ class TestBWAIndexBuilding:
         assert not validate_index_files(index_prefix, tool="bwa-mem2")
 
         # Build index
-        build_bwa_index(tiny_transcriptome, index_prefix)
+        build_bwa_index(tiny_transcriptome, index_prefix, aligner="bwa-mem2")
 
         # After building, validation should pass
         assert validate_index_files(index_prefix, tool="bwa-mem2")
@@ -84,7 +84,7 @@ class TestBWAIndexBuilding:
         cache_dir = tmp_path / "cache"
         cache_dir.mkdir()
 
-        manager = TranscriptomeManager(cache_dir=cache_dir)
+        manager = TranscriptomeManager(cache_dir=cache_dir, aligner="bwa-mem2")
 
         # First call should build index
         result1 = manager.get_custom_transcriptome(tiny_transcriptome, build_index=True)
@@ -160,7 +160,7 @@ class TestTranscriptomeFiltering:
 
         # Build index on filtered FASTA
         index_prefix = cache_dir / "filtered_index"
-        build_bwa_index(filtered, index_prefix)
+        build_bwa_index(filtered, index_prefix, aligner="bwa-mem2")
 
         # Verify index was built successfully
         assert validate_index_files(index_prefix, tool="bwa-mem2")

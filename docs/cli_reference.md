@@ -53,7 +53,7 @@ siRNAforge accepts complementary inputs when you need to bypass gene search or c
 
 - `--input-fasta` replaces the transcript retrieval step. Point it at a local FASTA file, HTTP(S) URL, or FTP location. The positional argument (`GENE_QUERY`) still names the outputs, while the workflow designs guides from the supplied sequences. **When you pass `--input-fasta` without `--transcriptome-fasta` or `--transcriptome-indices`, transcriptome off-target analysis is disabled** (design-only mode).
 - `--transcriptome-fasta` selects the dataset used for transcriptome off-target analysis. It accepts local paths, remote URLs, or presets such as `ensembl_human_cdna` and `ensembl_mouse_cdna` (see `sirnaforge cache --info`). **Provide this flag to re-enable transcriptome off-target analysis when running from a custom FASTA.**
-- `--transcriptome-indices` (also spelled `--offtarget-indices`) names transcriptome BWA-MEM2 indices you have already
+- `--transcriptome-indices` (also spelled `--offtarget-indices`) names transcriptome indices you have already (built for the selected `--aligner`: bowtie by default, so `bowtie-build` prefixes unless you pass `--aligner bwa-mem2`)
   built, as `species:/path/to/index_prefix` entries. The species you declare is the label that reference carries and is
   screened instead of automatic Ensembl references. No default transcriptomes are downloaded when indices are
   supplied. The declared species must be recognised (the same set `--species` accepts). An explicitly supplied

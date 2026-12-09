@@ -514,7 +514,7 @@ def _calculate_off_target_score(candidate) -> float:
 
 This value is stored in `component_scores["design_off_target_proxy"]` and reported for
 diagnostic purposes only; it does not feed `composite_score` under any name. Full off-target
-analysis uses BWA-MEM2 alignment against reference transcriptomes in the Nextflow pipeline,
+analysis uses bowtie 1 end-to-end mismatch search (BWA-MEM2/MEM3 optional) against reference transcriptomes in the Nextflow pipeline,
 followed by the four-way hit classifier (`sirnaforge.core.hit_classification`); that
 decomposition, not the internal-repeat proxy, is what `off_target_count` and the `off_target`
 scoring term are based on.

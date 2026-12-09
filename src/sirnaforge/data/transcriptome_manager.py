@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sirnaforge.core.aligner_backend import aligner_identity, normalize_aligner
+from sirnaforge.core.aligner_backend import DEFAULT_ALIGNER, aligner_identity, normalize_aligner
 from sirnaforge.utils.cache_utils import (
     ARTIFACT_STAMP_SUFFIX,
     ARTIFACT_TRANSCRIPTOME_INDEX,
@@ -54,7 +54,17 @@ class TranscriptomeManager(ReferenceManager[TranscriptomeSource]):
     # superset of what off_target.validate_index_files() requires: `.0123` is not needed
     # to *use* an index but bwa-mem2 does write it (see modules/local/build_bwa_index.nf),
     # and it is one of the largest files, so cleanup must cover it.
-    INDEX_SUFFIXES = (".0123", ".amb", ".ann", ".bwt.2bit.64", ".pac", ".bwt", ".sa")
+    # The bowtie ``.ebwt``/``.ebwtl`` members are listed too, for the same reason.
+    INDEX_SUFFIXES = (
+        ".0123",
+        ".amb",
+        ".ann",
+        ".bwt.2bit.64",
+        ".pac",
+        ".bwt",
+        ".sa",
+        *(f".{part}.{ext}" for part in ("1", "2", "3", "4", "rev.1", "rev.2") for ext in ("ebwt", "ebwtl")),
+    )
 
     # Appended to the base download URL to give a filtered artifact its own cache
     # identity. Filtering is a subset operation, so a filtered FASTA must never be
@@ -80,7 +90,7 @@ class TranscriptomeManager(ReferenceManager[TranscriptomeSource]):
         cache_subdir: str = "transcriptomes",
         sources: dict[str, TranscriptomeSource] | None = None,
         source_label: str | None = None,
-        aligner: str = "bwa-mem2",
+        aligner: str = DEFAULT_ALIGNER,
     ):
         """Initialize the transcriptome database manager.
 
@@ -88,7 +98,7 @@ class TranscriptomeManager(ReferenceManager[TranscriptomeSource]):
             cache_dir: Directory for caching transcriptomes (default: ~/.cache/sirnaforge/transcriptomes)
             cache_ttl_days: Cache time-to-live in days (default: 90 days for large files)
             auto_build_indices: Automatically build BWA-MEM2 indices when missing
-            aligner: Index backend; BWA-MEM2 remains the default.
+            aligner: Index backend; bowtie (exhaustive mismatch search) is the default.
             local_content_dedupe: Reuse cached local files by content hash across different input paths
             cache_subdir: Cache subdirectory override for composable manager reuse
             sources: Optional source dictionary override
@@ -355,7 +365,7 @@ class TranscriptomeManager(ReferenceManager[TranscriptomeSource]):
                 inputs=inputs,
                 outputs=self._index_outputs(index_path),
             )
-            logger.info("Adopted pre-existing BWA-MEM2 index %s (built after the cached content)", index_path)
+            logger.info("Adopted pre-existing %s index %s (built after the cached content)", self.aligner, index_path)
             return True
 
         log_discarded_artifact(
@@ -379,7 +389,7 @@ class TranscriptomeManager(ReferenceManager[TranscriptomeSource]):
             # Late import to avoid circular dependency
             from sirnaforge.core.off_target import build_bwa_index as _build_bwa_index  # noqa: PLC0415
 
-            logger.info(f"🔨 Building BWA-MEM2 index for {fasta_path.name}...")
+            logger.info(f"🔨 Building {self.aligner} index for {fasta_path.name}...")
             _build_bwa_index(fasta_path, index_prefix, aligner=self.aligner)
             self._last_index_build_exception = None
             return True
@@ -387,7 +397,7 @@ class TranscriptomeManager(ReferenceManager[TranscriptomeSource]):
             # Kept so the published completeness reason can quote it: this except catches a missing
             # bwa-mem2 as well as an OOM kill, and the two need different remedies.
             self._last_index_build_exception = f"{type(e).__name__}: {e}"
-            logger.error(f"❌ Failed to build BWA-MEM2 index: {e}")
+            logger.error(f"❌ Failed to build {self.aligner} index: {e}")
             return False
 
     def _ensure_index_marker(self, index_prefix: Path) -> None:
@@ -843,7 +853,7 @@ class TranscriptomeManager(ReferenceManager[TranscriptomeSource]):
 
         if self._is_index_complete(index_path) and self._index_is_trustworthy(meta, index_path):
             self._ensure_index_marker(index_path)
-            logger.info(f"✅ Using cached BWA-MEM2 index: {index_path}")
+            logger.info(f"✅ Using cached {self.aligner} index: {index_path}")
             return {"fasta": fasta, "index": index_path, "identity": identity}
 
         if not self.auto_build_indices:
@@ -873,7 +883,7 @@ class TranscriptomeManager(ReferenceManager[TranscriptomeSource]):
         # kill, and naming only the memory case sends the reader after the wrong remedy.
         cause = self._last_index_build_exception or "the build reported failure without an exception"
         error = (
-            f"BWA-MEM2 index build failed for {fasta.name} (prefix {index_prefix.name}): {cause}. "
+            f"{self.aligner} index build failed for {fasta.name} (prefix {index_prefix.name}): {cause}. "
             "No index is available for this reference, so nothing can be aligned against it. If the "
             "build was killed rather than refused, it is likely memory (human transcriptomes can "
             "need 32GB+)."
