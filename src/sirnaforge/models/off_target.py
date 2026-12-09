@@ -1,7 +1,7 @@
 """Pydantic models for off-target analysis data structures.
 
 This module provides validated data models for:
-- BWA alignment results (both genome and miRNA)
+- Alignment results (transcriptome aligner hits and miRNA seed matches)
 - Aggregated off-target summaries
 - Analysis metadata and statistics
 

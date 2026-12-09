@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   remain selectable). bowtie searches end to end, so it reports every site within the mismatch budget
   (`-v 3` by default, Nextflow `--bowtie_mismatches`) together with its mismatch positions. Sites are
   full-length and ungapped, so clipped alignments no longer occur in the transcriptome screen.
-  The `bwa_k`/`bwa_T` settings apply to the BWA backends only. The miRNA seed search still uses BWA-MEM2.
+  The `bwa_k`/`bwa_T` settings apply to the BWA backends only. The miRNA seed search is unaffected: it defaults to the in-process pyahocorasick scanner, and BWA-MEM2 remains only as its opt-in `bwa` backend.
 - Index prefixes are per aligner (`<species>_bowtie_index`). Existing BWA indices are not reused for
   bowtie; they are rebuilt on first use, or pass `--aligner bwa-mem2` to keep using them.
   Prebuilt `--transcriptome-indices` must be `bowtie-build` indices unless `--aligner` says otherwise.

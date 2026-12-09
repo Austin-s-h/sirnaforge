@@ -314,7 +314,7 @@ Gene Symbol → Transcript Retrieval → siRNA Design → Off-target Analysis �
 ### Docker Environment (Recommended)
 All dependencies included in the image:
 - Nextflow ≥25.04.0
-- bowtie 1.3.1 (default transcriptome aligner); BWA-MEM2 ≥2.2.1 (miRNA seed search, optional transcriptome aligner)
+- bowtie 1.3.1 (default transcriptome aligner); BWA-MEM2 ≥2.2.1 (optional: alternative transcriptome aligner and opt-in `bwa` miRNA seed backend; the default miRNA seed scan is in-process)
 - SAMtools ≥1.19.2
 - ViennaRNA ≥2.7.0
 - Python 3.10-3.12
