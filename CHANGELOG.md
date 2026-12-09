@@ -32,6 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `nm <= 2` counts and gates that read them were under-counted. The new default finds all of them; a
   planted-site regression test covers every one- and two-mismatch layout on both strands.
   Transcriptome screens run with 0.8.x should be re-run.
+  On eight genes (TP53, TTR, KRAS, SOD1, APOE, PCSK9, PTEN, EGFR) the corrected search removes on average 7.1% of
+  previously qualified candidates (pooled 5.4%; 0 to 24% by gene), all of them by the 1-mismatch or 2-mismatch
+  transcriptome hit gates.
 
 ## [0.8.1] - 2026-11-22
 
