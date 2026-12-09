@@ -40,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   On eight genes (TP53, TTR, KRAS, SOD1, APOE, PCSK9, PTEN, EGFR) the corrected search removes on average 7.1% of
   previously qualified candidates (pooled 5.4%; 0 to 24% by gene), all of them by the 1-mismatch or 2-mismatch
   transcriptome hit gates.
+- Local ClinVar VCF imports preserve clinical significance for filtering. Multiallelic VCF records
+  now use the frequency or allele count for each ALT ([#131](https://github.com/Austin-s-h/sirnaforge/issues/131)).
+- Alternate candidate IDs include REF and ALT, keeping screening evidence tied to the correct
+  allele when multiple ALTs share a genomic position ([#132](https://github.com/Austin-s-h/sirnaforge/issues/132)).
+
 
 ## [0.8.1] - 2026-11-22
 
