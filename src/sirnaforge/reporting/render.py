@@ -116,7 +116,6 @@ header .coverage,#threshold-note{font-size:12px;color:var(--unk)}
 #threshold-note:empty{display:none}
 .run-info{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
 @media screen{header{max-height:40vh;overflow:auto}}
-@media print{header{display:block}}
 .sub{color:var(--mut);font-size:12.5px}
 /* `grid-template-rows:minmax(0,1fr)` as well as `min-height:0`: an auto-sized row takes its height from
    its content, which is how a pane 5,000 rows tall overflows a box that was told to be short. */
@@ -265,7 +264,7 @@ appearance:textfield;-moz-appearance:textfield}
 <header>
   <h1>siRNAforge — {{ p.run.gene_query }}</h1>
   {% if p.run.guides_dropped %}
-  <strong class="coverage">{{ '{:,}'.format(p.run.guides) }} of {{ '{:,}'.format(p.run.guides_total) }} guides embedded</strong>
+  <strong class="coverage">{{ '{:,}'.format(p.run.guides) }} guides of the run's {{ '{:,}'.format(p.run.guides_total) }} embedded</strong>
   {% endif %}
   <span id="threshold-note" aria-live="polite"></span>
   {% if p.run.unresolved_guides %}
