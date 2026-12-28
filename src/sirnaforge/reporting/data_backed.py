@@ -811,7 +811,9 @@ def _write_data_backed_html(store: ReportArtifactStore, output: Path, shard_dir:
     summary = store.manifest["summary"]
     manifest = json.dumps(store.manifest, separators=(",", ":")).replace("<", "\\u003c").replace("&", "\\u0026")
     guide_index_file = store.manifest["reader"]["guide_index_file"]
-    guide_index_script = f'<script src="{shard_dir}/{guide_index_file}"></script>'
+    guide_index_src = escape(f"{shard_dir}/{guide_index_file}", quote=True)
+    guide_index_script = f'<script src="{guide_index_src}"></script>'
+    shard_dir_literal = json.dumps(shard_dir, separators=(",", ":")).replace("<", "\\u003c")
     html = _DATA_BACKED_TEMPLATE.replace(
         "__GUIDES__", "Array.isArray(window.SF_GUIDE_INDEX) ? window.SF_GUIDE_INDEX : []"
     )
@@ -825,7 +827,9 @@ def _write_data_backed_html(store: ReportArtifactStore, output: Path, shard_dir:
     html = html.replace(
         "__CONSERVATION_FILTER_CONTROL__", _conservation_filter_control(store.manifest["conservation_evidence"])
     )
-    html = html.replace("__SHARD_DIR__", shard_dir).replace("__STATUS_COUNTS__", json.dumps(summary["status_counts"]))
+    html = html.replace("__SHARD_DIR__", shard_dir_literal).replace(
+        "__STATUS_COUNTS__", json.dumps(summary["status_counts"])
+    )
     html = html.replace("<!--__INLINE_SHARDS__-->", "")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(html)
@@ -1062,7 +1066,7 @@ _DATA_BACKED_TEMPLATE = r"""<!doctype html><html lang="en"><head><meta charset="
 <!--__INLINE_SHARDS__-->
 __GUIDE_INDEX_SCRIPT__
 <script>
-const PAGE_SIZE=50;let currentPage=0;const G=__GUIDES__, M=__MANIFEST__, SHARD_DIR='__SHARD_DIR__', STATUS_COUNTS=__STATUS_COUNTS__;
+const PAGE_SIZE=50;let currentPage=0;const G=__GUIDES__, M=__MANIFEST__, SHARD_DIR=__SHARD_DIR__, STATUS_COUNTS=__STATUS_COUNTS__;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderRows(){const q=document.querySelector('#search').value.trim().toUpperCase(),st=document.querySelector('#status').value;
  const gate=document.querySelector('#gate').selectedIndex-1,result=document.querySelector('#gate-result').value;

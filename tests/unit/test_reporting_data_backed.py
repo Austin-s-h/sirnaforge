@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+from html import escape
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -252,6 +253,22 @@ global.document={querySelector:s=>elements[s],querySelectorAll:()=>[],createElem
     )
     ui_result = subprocess.run([node, str(ui_script)], text=True, capture_output=True, check=True, timeout=10)
     assert ui_result.stdout == "ok"
+
+
+@pytest.mark.unit
+def test_data_backed_html_escapes_edge_case_detail_directory_names(tmp_path: Path) -> None:
+    """Data-backed HTML keeps special output-name characters safe in script and src literals."""
+    run = _write_run(tmp_path, [_candidate_row("c1", GUIDE, "ENST1", 1)], [])
+    output = tmp_path / "report'\\x<seed>.html"
+
+    write_report_from_run(run, output, mode="data_backed")
+
+    html = output.read_text()
+    detail_dir = f"{output.stem}.details"
+    expected_src = escape(f"{detail_dir}/guide-index.js", quote=True)
+    expected_literal = json.dumps(detail_dir, separators=(",", ":")).replace("<", "\\u003c")
+    assert f'<script src="{expected_src}"></script>' in html
+    assert f"SHARD_DIR={expected_literal}" in html
 
 
 @pytest.mark.unit
@@ -653,6 +670,19 @@ def test_report_cli_forwards_mode_artifact_and_threshold_options(
     assert calls[0]["thresholds"].compact_max_input_bytes == 111  # type: ignore[union-attr]
     assert calls[0]["thresholds"].paged_max_guides == 6  # type: ignore[union-attr]
     assert (tmp_path / "custom-diagnostics.json").exists()
+
+
+@pytest.mark.unit
+def test_report_help_marks_paged_budgets_as_advisory_for_auto_mode() -> None:
+    """CLI help calls out that paged budgets are advisory and data-backed mode is explicit."""
+    result = CliRunner().invoke(app, ["report", "--help"])
+
+    assert result.exit_code == 0, result.output
+    assert "Auto selects" in result.output
+    assert "only; use --mode" in result.output
+    assert "data_backed for" in result.output
+    assert result.output.count("Advisory paged") == 3
+    assert result.output.count("does not") == 3
 
 
 @pytest.mark.unit

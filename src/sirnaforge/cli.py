@@ -3636,7 +3636,10 @@ def report(
         "files so a published package renders the report in its package view",
     ),
     mode: str = typer.Option(
-        "auto", "--mode", help="Report mode: auto, compact_single_file, paged_single_file, data_backed."
+        "auto",
+        "--mode",
+        help="Report mode: auto, compact_single_file, paged_single_file, data_backed. "
+        "Auto selects compact_single_file or paged_single_file only; use --mode data_backed for external details.",
     ),
     artifact_dir: Path | None = typer.Option(
         None, "--artifact-dir", help="Directory for projected report data (defaults beside the HTML)."
@@ -3644,9 +3647,24 @@ def report(
     compact_max_input_bytes: int = typer.Option(64 * 1024 * 1024, "--compact-max-input-bytes", min=0),
     compact_max_candidate_rows: int = typer.Option(50_000, "--compact-max-candidate-rows", min=0),
     compact_max_guides: int = typer.Option(5_000, "--compact-max-guides", min=0),
-    paged_max_input_bytes: int = typer.Option(512 * 1024 * 1024, "--paged-max-input-bytes", min=0),
-    paged_max_candidate_rows: int = typer.Option(500_000, "--paged-max-candidate-rows", min=0),
-    paged_max_guides: int = typer.Option(50_000, "--paged-max-guides", min=0),
+    paged_max_input_bytes: int = typer.Option(
+        512 * 1024 * 1024,
+        "--paged-max-input-bytes",
+        min=0,
+        help="Advisory paged budget for auto mode; does not switch to data_backed.",
+    ),
+    paged_max_candidate_rows: int = typer.Option(
+        500_000,
+        "--paged-max-candidate-rows",
+        min=0,
+        help="Advisory paged budget for auto mode; does not switch to data_backed.",
+    ),
+    paged_max_guides: int = typer.Option(
+        50_000,
+        "--paged-max-guides",
+        min=0,
+        help="Advisory paged budget for auto mode; does not switch to data_backed.",
+    ),
 ) -> None:
     """Build a compact, paged, or data-backed HTML report over a finished run.
 
