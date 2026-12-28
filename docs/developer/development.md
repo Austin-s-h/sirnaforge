@@ -188,8 +188,6 @@ make example    # Run basic example workflow
 make help       # Show all available commands
 ```
 
-## Development Workflow
-
 ## Branching & Release Strategy
 
 siRNAforge follows a simple two-branch model that keeps `master` stable while enabling fast iteration on `dev`.
@@ -693,76 +691,16 @@ pixi run --locked -e dev kernprof -l -v scripts/profile_lines.py
 
 ## Debugging
 
-### 1. Logging
-
-Enable detailed logging during development:
-
-```bash
-# Set logging level
-export SIRNAFORGE_LOG_LEVEL=DEBUG
-
-# Run with verbose output
-pixi run --locked -e dev sirnaforge workflow TP53 --verbose --output-dir debug_output
-```
-
-### 2. Interactive Debugging
-
-```python
-# Add breakpoints in code
-import pdb; pdb.set_trace()
-
-# Or use ipdb for better interface
-import ipdb; ipdb.set_trace()
-
-# Run tests with debugger
-pixi run --locked -e dev pytest tests/unit/test_design.py::test_function --pdb
-```
-
-### 3. Testing with Real Data
-
-```bash
-# Use examples directory for testing
-pixi run --locked -e dev sirnaforge design examples/sample_transcripts.fasta --verbose
-
-# Test with different parameters
-pixi run --locked -e dev sirnaforge workflow TP53 --output-dir test_output --gc-min 35 --verbose
-```
+Check the command's help for available diagnostics. Where supported, `--verbose`
+adds a traceback to handled errors. Include the installed version and a redacted
+traceback when reporting a problem.
 
 ## Release Process
 
-### 1. Version Management
-
-```bash
-# Update version in src/sirnaforge/__init__.py
-__version__ = "0.2.0"
-
-# Tag the release
-git tag -a v0.2.0 -m "Release version 0.2.0"
-git push origin v0.2.0
-```
-
-### 2. Building and Distribution
-
-```bash
-# Build package
-make build
-
-# Check build artifacts
-ls -la dist/
-
-# Test installation from built package
-pip install dist/sirnaforge-0.2.0-py3-none-any.whl
-```
-
-### 3. Documentation Deployment
-
-```bash
-# Build documentation
-make docs
-
-# Publish (copy `docs/_build/html` to hosting of choice)
-# Deployment is handled via CI workflows (see .github/workflows)
-```
+Follow the branching and release strategy above.
+Run `make docs-serve` to preview the HTML at <http://localhost:8000>.
+Pull requests produce a documentation preview artifact. The release workflow
+publishes GitHub Pages.
 
 ## Getting Help
 

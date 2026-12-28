@@ -158,7 +158,7 @@ _VERBOSE_OPTION = typer.Option(
     False,
     "--verbose",
     "-v",
-    help="Enable verbose output",
+    help="Show tracebacks for handled errors without changing the log level.",
 )
 
 #: ``Path | None`` for: offtarget, workflow, zfn.

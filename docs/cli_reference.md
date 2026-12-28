@@ -1,8 +1,11 @@
 # CLI Reference
 
-> **Auto-generated**: All command output below is captured live during documentation build from the actual `sirnaforge` CLI.
+Sphinx captures help and version output during the documentation build.
+Examples are maintained separately. Check your installed version if its help differs from this page.
 
-This reference shows each command with its real `--help` output and working examples.
+Options belong to the command that lists them. Where available, `-v` or
+`--verbose` shows tracebacks for handled errors without changing the log level.
+`--log-file` takes a file path.
 
 ## Help & Version
 
