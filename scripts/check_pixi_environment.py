@@ -83,22 +83,16 @@ def verify_development_constraints(root: Path) -> None:
     project = tomllib.loads((root / "pyproject.toml").read_text())
     manifest = tomllib.loads((root / "pixi.toml").read_text())
     features = manifest["feature"]
-    for entry in project["dependency-groups"]["dev"]:
-        req = Requirement(entry)
-        spec = next(
-            (
-                features[group]["pypi-dependencies"][req.name]
-                for group in ("dev", "docs")
-                if req.name in features[group]["pypi-dependencies"]
-            ),
-            None,
-        )
-        version_spec, extras = (
-            (spec.get("version"), set(spec.get("extras", []))) if isinstance(spec, dict) else (spec, set())
-        )
-        if version_spec != str(req.specifier) or extras != req.extras:
-            msg = f"Pixi dev/docs constraints differ from {entry}"
-            raise ValueError(msg)
+    for group in ("dev", "docs", "plotting"):
+        for entry in project["dependency-groups"][group]:
+            req = Requirement(entry)
+            spec = features[group]["pypi-dependencies"].get(req.name)
+            version_spec, extras = (
+                (spec.get("version"), set(spec.get("extras", []))) if isinstance(spec, dict) else (spec, set())
+            )
+            if version_spec != str(req.specifier) or extras != req.extras:
+                msg = f"Pixi {group} constraints differ from {entry}"
+                raise ValueError(msg)
 
     supported = SpecifierSet(project["project"]["requires-python"])
     current = ".".join(map(str, sys.version_info[:3]))

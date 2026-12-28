@@ -29,10 +29,15 @@ checkout applies to the repository's worktrees.
 
 The development and runtime environments share the Python 3.12 solve. The
 docs environment uses a separate Python 3.12 solve for the Sphinx toolchain.
+For the comparison notebook, run `pixi run --locked -e plotting install-app`
+and then `pixi run --locked -e plotting jupyter lab`. This opt-in environment
+includes Matplotlib, Seaborn and Pillow. With uv, add `--group plotting` to
+`uv sync --locked` for those tools or `--group docs` for Sphinx.
+
 The `py310` and `py311` environments cover wheel compatibility. Python 3.10
 is a compatibility lane since it has reached upstream end of life. Python 3.10 uses fm-index 3.0.2 and PyArrow 25.0.1
-from the existing wheel-consumer lock. The full-tool pilot retains fm-index
-4.0.0, PyArrow 26.0.0 and Nextflow 26.10.3 from the validated prototype.
+from the existing wheel-consumer lock. The Python 3.11 and 3.12 environments use fm-index
+5.0.0, PyArrow 27.0.0 and Nextflow 26.10.3.
 
 Conda owns Python, Java, Nextflow and its JAR, both BWA variants, samtools,
 ViennaRNA and the native Python stack. PyPI supplies fm-index and PyArrow.
