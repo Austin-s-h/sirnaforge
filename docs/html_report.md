@@ -142,8 +142,16 @@ when a reader opens a guide, which works offline with `file://` and from a stati
 `fetch` or external runtime services. Global status and gate counts are recorded in the manifest;
 reader filters only select guides and do not change gate verdicts. The summary is in the HTML, while
 guide details stay in local sidecars. The CLI exposes `--mode auto|compact_single_file|paged_single_file|data_backed`,
-`--artifact-dir`, and six `--compact-max-*` / `--paged-max-*` budgets for automatic selection. These
-are provisional resource budgets, not maximum safe dataset sizes. Quilt registration in paged and
+`--artifact-dir`, and compact and paged budgets. Auto produces a standalone HTML file:
+compact within the compact budgets, otherwise paged with embedded details. Paged budgets
+remain in metadata for compatibility and no longer trigger external files. For very large
+reports use explicit `data_backed` to limit browser memory and keep the sibling details
+directory with the HTML. Staging and diagnostic artifacts are not needed to open standalone HTML.
+
+The CSV line reports full-export rows and distinct normalized keys, not the filtered view.
+When both exports are present it checks PASS membership, including equal-sized sets with
+different members. Independent report checks can disagree with published values and are
+not used to reconstruct missing CSV data. Quilt registration in paged and
 data-backed modes uses report summary metadata without materializing the full guide payload. Both
 staged modes support conditional target-gene filtering and accessible conservation species/seed
 filters; these update the index immediately and preserve state in the URL fragment. Selected

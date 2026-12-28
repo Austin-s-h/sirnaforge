@@ -21,6 +21,32 @@ from sirnaforge.reporting.payload import ReportInputError
 from tests.unit.test_reporting_payload import GUIDE, _candidate_row, _hit_row, _write_run
 
 
+@pytest.mark.parametrize("mode", ["auto", "compact_single_file", "paged_single_file", "data_backed"])
+def test_csv_header_matches_exports_in_all_modes(tmp_path: Path, mode: str) -> None:
+    """Duplicate CSV records count once per key; independently rendered results stay separate."""
+    run = _write_run(tmp_path, [_candidate_row("a", GUIDE, "T1", 1), _candidate_row("b", GUIDE, "T2", 2)], [])
+    folder = run / "sirnaforge"
+    shutil.copyfile(folder / "candidates_all.csv", folder / "candidates_pass.csv")
+    output = tmp_path / "report.html"
+    result = write_report_from_run(run, output, mode=mode)
+    html = output.read_text()
+    assert "CSV exports: 2 rows · 1 distinct guides · candidates_all.csv PASS: 1 · candidates_pass.csv: 1" in html
+    assert "CSV mismatch" not in html
+    if mode != "data_backed":
+        assert result.mode != "data_backed"
+        assert not (tmp_path / "report.details").exists()
+        assert "<script src=" not in html
+
+
+def test_csv_header_flags_different_keys_even_with_equal_counts(tmp_path: Path) -> None:
+    """A comparison of counts alone would miss a swapped record."""
+    run = _write_run(tmp_path, [_candidate_row("a", GUIDE, "T1", 1)], [])
+    (run / "sirnaforge/candidates_pass.csv").write_text("guide_sequence\nother\n")
+    output = tmp_path / "report.html"
+    write_report_from_run(run, output, mode="compact_single_file")
+    assert "CSV mismatch: 1 missing, 1 extra" in output.read_text()
+
+
 def _base4(value: int, length: int = 21) -> str:
     letters = "ACGU"
     chars = []

@@ -940,7 +940,7 @@ def test_cross_species_conservation_is_published_per_species_with_its_mismatches
     ``(nm, seed_mismatches)`` per species is what lets a reader require "perfect in macaque, seed-intact
     in mouse" -- which took that run's cross-reactive pool from 49 guides to 113.
 
-    The symbol is a synthetic placeholder: this path groups by species, so nothing here reads it. The
+    The symbol is a synthetic placeholder: the report displays it beside the best transcript. The
     ``GENEX``/``Genex`` casing only mirrors the primate/rodent symbol convention the hits would carry.
     """
     run = _write_run(
@@ -954,11 +954,19 @@ def test_cross_species_conservation_is_published_per_species_with_its_mismatches
     )
     entry = build_payload(run).guides[0]
 
-    assert entry.ortholog["macaque"] == {"nm": 0, "seed_mismatches": 0}
+    assert entry.ortholog["macaque"] == {
+        "nm": 0,
+        "seed_mismatches": 0,
+        "transcript": "ENSMMUT1",
+        "gene": "GENEX",
+    }
+    assert entry.ortholog["mouse"]["transcript"] == "ENSMUST1"
     assert entry.ortholog["mouse"]["nm"] == 1, "the best alignment, not the first or the worst"
     assert "rat" not in entry.ortholog, "a species with no ortholog hit is absent, not zero"
 
     html = render_html(build_payload(run))
+    card = _execute_mirna_card(html, "conservationCard(G[0])")
+    assert "ENSMUST1" in card and "Genex" in card and "ENSMUST2" not in card
     assert "function passesConservation(" in html, "and it is a reader's threshold, not a gate"
     assert "allow 1 mm outside the seed" in html
 
@@ -1569,3 +1577,39 @@ def test_the_report_reaches_nothing_outside_itself(tmp_path: Path) -> None:
     html = render_html(build_payload(run))
 
     assert_offline_report(html)
+
+
+@pytest.mark.unit
+def test_review_tables_stay_inside_cards(tmp_path: Path) -> None:
+    """Check both sides of the stacked layout breakpoint when Chromium is available."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    run = _write_run(
+        tmp_path,
+        [_candidate_row("c1", GUIDE, "ENST1", 10)],
+        [_hit_row(GUIDE, "mouse", "ENSMUST1", 1, "ortholog", "Genex")],
+    )
+    html = render_html(build_payload(run))
+    with playwright.sync_playwright() as pw:
+        if not Path(pw.chromium.executable_path).is_file():
+            pytest.skip("Playwright Chromium is required for layout checks")
+        browser = pw.chromium.launch()
+        page = browser.new_page(offline=True)
+        page.set_content(html)
+        details = page.locator("#run-details")
+        assert not details.locator("#n_pass").is_visible()
+        assert page.locator("header").evaluate("h => h.offsetHeight") <= 64
+        details.locator("summary").first.click()
+        assert details.locator("#n_pass").is_visible()
+        details.locator("summary").first.click()
+        page.evaluate("""() => {
+            recomputeLive();
+            document.getElementById('detail').innerHTML = gatesCard(G[0]) + conservationCard(G[0]);
+        }""")
+        for width in (360, 768, 820, 821, 1024, 1280, 1440, 1920, 2560):
+            page.set_viewport_size({"width": width, "height": 960})
+            cards = page.locator("#detail .card")
+            assert cards.count() == 2
+            assert cards.evaluate_all("cs => cs.every(c => c.clientWidth > 0 && c.scrollWidth <= c.clientWidth)"), width
+            if width >= 1280:
+                assert page.locator(".gates-table").evaluate("t => t.offsetWidth <= t.parentElement.clientWidth")
+        browser.close()

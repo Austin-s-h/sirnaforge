@@ -32,7 +32,7 @@ def test_auto_mode_uses_configurable_budgets_and_explicit_modes_win() -> None:
     )
     assert resolve_report_mode("auto", ReportModeFacts(100, 10, 5), thresholds) == "compact_single_file"
     assert resolve_report_mode("auto", ReportModeFacts(101, 10, 5), thresholds) == "paged_single_file"
-    assert resolve_report_mode("auto", ReportModeFacts(1_001, 10, 5), thresholds) == "data_backed"
+    assert resolve_report_mode("auto", ReportModeFacts(1_001, 101, 51), thresholds) == "paged_single_file"
     assert resolve_report_mode("data_backed", ReportModeFacts(1, 1, 1), thresholds) == "data_backed"
 
 
