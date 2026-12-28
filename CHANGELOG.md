@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Refresh the Python 3.12 locks and update release tooling to Docutils 0.23.2.
+  Install the optional `plotting` environment for Matplotlib and Seaborn.
+  With uv, use `--group docs` for Sphinx or `--group plotting` for plotting.
 - Automatic report generation keeps large reports in one paged HTML file. Paged limits
   are advisory. Select `--mode data_backed` to keep details in separate files.
 
