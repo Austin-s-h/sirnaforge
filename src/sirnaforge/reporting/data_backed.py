@@ -44,6 +44,7 @@ from sirnaforge.reporting.payload import (
     STATUSES,
     VERDICT_WARN,
     ReportInputError,
+    _csv_summary,
     _evaluate,
     _flag,
     _gate_panel,
@@ -158,6 +159,7 @@ def write_report_from_run(
 
     phase_started = time.perf_counter()
     _derive_normalized_tables(store, run_root, policy=policy)
+    store.manifest["summary"]["csv_summary"] = _csv_summary(sorted(run_root.glob("**/candidates_all.csv"))[0])
     phases["normalized_table_build"] = time.perf_counter() - phase_started
     shard_dir = store.root / ".render-shards"
     phase_started = time.perf_counter()
@@ -188,7 +190,7 @@ def write_report_from_run(
         "phases_seconds": phases,
         "peak_rss_bytes": _peak_rss_bytes(),
         "peak_memory_scope": "process_lifetime",
-        "report_mode": "data_backed",
+        "report_mode": selected,
     }
     phase_started = time.perf_counter()
     if selected == "data_backed":
@@ -814,6 +816,7 @@ def _write_data_backed_html(store: ReportArtifactStore, output: Path, shard_dir:
         "__GUIDES__", "Array.isArray(window.SF_GUIDE_INDEX) ? window.SF_GUIDE_INDEX : []"
     )
     html = html.replace("__GUIDE_INDEX_SCRIPT__", guide_index_script).replace("__MANIFEST__", manifest)
+    html = html.replace("<header>", "<header><div>" + escape(summary["csv_summary"]) + "</div>", 1)
     html = html.replace("__MODE__", str(store.manifest["report_mode"]))
     html = html.replace("__EVIDENCE_PANEL__", _evidence_panel(store.manifest))
     unresolved_count = store.manifest["summary"]["unresolved_guides"]
@@ -835,9 +838,9 @@ def _write_paged_html(store: ReportArtifactStore, output: Path, shard_dir: Path)
         row["shard"] = index // _SHARD_GUIDES
     data = json.dumps(guides, separators=(",", ":")).replace("<", "\\u003c").replace("&", "\\u0026")
     manifest = json.dumps(store.manifest, separators=(",", ":")).replace("<", "\\u003c").replace("&", "\\u0026")
-    scripts = "\n".join(path.read_text() for path in sorted(shard_dir.glob("*.js")))
     html = _DATA_BACKED_TEMPLATE.replace("__GUIDES__", data).replace("__MANIFEST__", manifest)
     html = html.replace("__GUIDE_INDEX_SCRIPT__", "")
+    html = html.replace("<header>", "<header><div>" + escape(store.manifest["summary"]["csv_summary"]) + "</div>", 1)
     html = html.replace("__MODE__", str(store.manifest["report_mode"]))
     html = html.replace("__EVIDENCE_PANEL__", _evidence_panel(store.manifest))
     unresolved_count = store.manifest["summary"]["unresolved_guides"]
@@ -849,9 +852,16 @@ def _write_paged_html(store: ReportArtifactStore, output: Path, shard_dir: Path)
     html = html.replace("__SHARD_DIR__", "").replace(
         "__STATUS_COUNTS__", json.dumps(store.manifest["summary"]["status_counts"])
     )
-    html = html.replace("<!--__INLINE_SHARDS__-->", f"<script>\n{scripts}\n</script>")
+    before, after = html.split("<!--__INLINE_SHARDS__-->", 1)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(html)
+    with output.open("w", encoding="utf-8") as stream:
+        stream.write(before)
+        for path in sorted(shard_dir.glob("*.js")):
+            stream.write("<script>\n")
+            with path.open(encoding="utf-8") as source:
+                shutil.copyfileobj(source, stream)
+            stream.write("\n</script>\n")
+        stream.write(after)
 
 
 def _unresolved_control(count: int) -> str:
@@ -1174,7 +1184,7 @@ if (SHARD_DIR && !Array.isArray(window.SF_GUIDE_INDEX)) {
  document.querySelector('main').style.display = 'none';
  document.querySelectorAll('header input, header select, header button').forEach(control => control.disabled = true);
 } else {
-document.querySelector('#counts').textContent='Gate results: '+Object.entries(STATUS_COUNTS).map(([k,v])=>`${k}: ${v}`).join(' · ')+` · total ${G.length} · ${M.summary.passes_without_unresolved_evidence} passes without unresolved evidence`;
+document.querySelector('#counts').textContent='Independent report checks: '+Object.entries(STATUS_COUNTS).map(([k,v])=>`${k}: ${v}`).join(' · ')+` · total ${G.length} · ${M.summary.passes_without_unresolved_evidence} passes without unresolved evidence`;
 document.querySelector('#gatecounts').textContent=(M.summary.filters||[]).map(f=>`${f.filter_id}: ${f.rejects} reject, ${f.warns} warn, ${f.unknowns} unknown`).join(' · ');
 for(const f of M.summary.filters){const o=document.createElement('option');o.value=f.filter_id;o.textContent=f.filter_id;document.querySelector('#gate').appendChild(o);}
 document.querySelector('#previous').addEventListener('click',()=>{currentPage=Math.max(0,currentPage-1);renderRows()});document.querySelector('#next').addEventListener('click',()=>{currentPage++;renderRows()});

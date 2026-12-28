@@ -16,6 +16,7 @@ count of those guides: see :data:`DEFAULT_MAX_EMBEDDED_GUIDES` and :func:`_selec
 
 from __future__ import annotations
 
+import csv
 import importlib
 import json
 import math
@@ -200,6 +201,38 @@ class ReportPayload:
     provenance: dict[str, Any]
     caveats: list[str] = field(default_factory=list)
     diagnostics: dict[str, Any] | None = None
+
+
+def _csv_summary(source: Path) -> str:
+    """Count published CSV rows and distinct keys without recomputing any decisions."""
+    keys: set[str] = set()
+    passed: set[str] = set()
+    rows = 0
+    with source.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        labelled = "passes_filters" in (reader.fieldnames or [])
+        for row in reader:
+            rows += 1
+            key = _normalise_guide(row.get("guide_sequence"))
+            if key:
+                keys.add(key)
+                if (row.get("passes_filters") or "").partition(" (")[0].strip() == "PASS":
+                    passed.add(key)
+    text = f"CSV exports: {rows} rows · {len(keys)} distinct guides"
+    if labelled:
+        text += f" · candidates_all.csv PASS: {len(passed)}"
+    sibling = source.with_name("candidates_pass.csv")
+    if sibling.is_file():
+        with sibling.open(encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            if "guide_sequence" not in (reader.fieldnames or []):
+                return text + " · candidates_pass.csv: missing guide_sequence"
+            exported = {_normalise_guide(row.get("guide_sequence")) for row in reader}
+            exported.discard("")
+        text += f" · candidates_pass.csv: {len(exported)} distinct guides"
+        if labelled and exported != passed:
+            text += f" · CSV mismatch: {len(passed - exported)} missing, {len(exported - passed)} extra"
+    return text
 
 
 def _normalise_guide(seq: object) -> str:
@@ -1426,6 +1459,7 @@ def build_payload(
     effects = _gate_effects(embedded, len(panel.filters))
     agreement = _verdict_agreement(candidates, embedded)
     run = {
+        "csv_summary": _csv_summary(candidates_csv),
         "candidate_rows": sum(g.n_rows for g in embedded),
         "candidate_rows_total": int(len(candidates)),
         "guides": len(embedded),

@@ -211,12 +211,8 @@ def resolve_report_mode(mode: ReportMode, facts: ReportModeFacts, thresholds: Re
     )
     if compact:
         return _MODE_ORDER[0]
-    paged = (
-        facts.input_bytes <= thresholds.paged_max_input_bytes
-        and facts.candidate_rows <= thresholds.paged_max_candidate_rows
-        and facts.distinct_guides <= thresholds.paged_max_guides
-    )
-    return _MODE_ORDER[1] if paged else _MODE_ORDER[2]
+    # External files are opt-in. Keep the paged budgets as advisory metadata.
+    return _MODE_ORDER[1]
 
 
 def _header(path: Path, delimiter: str) -> list[str]:

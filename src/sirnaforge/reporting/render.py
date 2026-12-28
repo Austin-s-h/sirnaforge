@@ -238,6 +238,7 @@ appearance:textfield;-moz-appearance:textfield}
 }
 </style></head><body>
 <header>
+  <div class="sub">{{ p.run.get("csv_summary", "") }}</div>
   {# Every number in this header counts the guides the FILE holds. `p.run.guides` is that count
      (payload._select_embedded); the run's own total is named beside it whenever the two differ, and
      never substituted for it. A header that headlined the run's 5,706 while the file held 5,000 was
