@@ -84,45 +84,6 @@ pixi run --locked -e dev sirnaforge design transcripts/*.fasta \
 - `sirnaforge search` talks to the live providers implemented in `sirnaforge/data/gene_search.py`; constraining `--database` avoids redundant API calls.
 - `sirnaforge design` accepts globbed FASTA inputs, so you can mix curated transcripts before or after manual review.
 
-## Batch Processing with QC Summaries
-
-```bash
-#!/usr/bin/env bash
-set -euo pipefail
-
-genes=(TP53 BRCA1 EGFR MYC KRAS)
-out_dir="batch_$(date +%Y%m%d)"
-mkdir -p "$out_dir"
-
-for gene in "${genes[@]}"; do
-  pixi run --locked -e dev sirnaforge workflow "$gene" \
-    --output-dir "${out_dir}/${gene}" \
-    --top-n 30 \
-    --gc-min 35 --gc-max 60 \
-    --species "human,mouse" \
-    --verbose
-
-  pass_csv="${out_dir}/${gene}/sirnaforge/candidates_pass.csv"
-  total_csv="${out_dir}/${gene}/sirnaforge/candidates_all.csv"
-
-  python - <<'PY'
-import csv, pathlib, sys
-pass_path, total_path = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-if not pass_path.exists() or not total_path.exists():
-    raise SystemExit(f"Missing outputs for {pass_path.parent.parent.name}")
-with total_path.open() as fh:
-    total = sum(1 for _ in csv.DictReader(fh))
-with pass_path.open() as fh:
-    passing = sum(1 for _ in csv.DictReader(fh))
-rate = 0 if total == 0 else passing * 100 / total
-print(f"{pass_path.parent.parent.name}: {passing}/{total} ({rate:.1f}%)")
-PY "$pass_csv" "$total_csv"
-done
-```
-
-- Uses the exact CSV schema emitted by `workflow.py` (`sirnaforge/candidates_pass.csv` and `sirnaforge/candidates_all.csv`).
-- Swap the inline Python block for pandas or DuckDB once you’re ready to integrate with LIMS.
-
 ## Design-Only with Chemical Modifications
 
 ```bash

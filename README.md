@@ -238,7 +238,7 @@ Every workflow run now captures the resolved transcriptome decision in `logs/wor
 
 📘 **[Browse full documentation →](https://austin-s-h.github.io/sirnaforge)**
 
-Use `sirnaforge --help`, `sirnaforge workflow --help`, or the detailed [`CLI reference`](docs/cli_reference.md).
+Use `sirnaforge --help` to list commands and `sirnaforge version` to check your installed version. See the [rendered CLI reference](https://austin-s-h.github.io/sirnaforge/cli_reference.html) for command help.
 
 ---
 
@@ -271,15 +271,6 @@ sirnaforge workflow BRCA1 --species human --mirna-db mirbase
 sirnaforge workflow BRCA1 --species human --mirna-db mirgenedb+mirbase
 ```
 Report and filter candidate seed matches against the selected mature-miRNA references.
-
-**⚙️ High-Throughput Analysis**
-```bash
-# Batch multiple genes (off-target step uses the embedded Nextflow pipeline)
-for gene in TP53 BRCA1 EGFR KRAS; do
-  sirnaforge workflow "$gene" --output-dir "batch_results/$gene"
-done
-```
-Process many genes in batch while reusing the same embedded Nextflow off-target engine.
 
 **💊 Chemical Modifications**
 ```bash
@@ -335,7 +326,7 @@ We welcome contributions! siRNAforge uses modern Python tooling with `make` work
 
 **🧪 Testing (By Tier)**
 ```bash
-make test-dev        # Fast unit tests (~15s) - for development iteration
+make test-dev        # Fast unit tests - for development iteration
 make test-ci         # Smoke tests for CI/CD with coverage reports
 make test-release    # Deterministic host + container validation with coverage
 make test            # Normal suite; live-service tests are opt-in
@@ -354,11 +345,11 @@ Normal runs skip live-service tests, both release stages exclude them, and CI re
 
 **🔧 Code Quality**
 ```bash
-make lint       # Check code quality (ruff check + mypy)
+make lint       # Check code quality (Ruff lint and format checks, mypy)
 make format     # Auto-format and autofix style issues (ruff)
 make check      # format + test-dev (mutating quick validation)
 make pre-commit # Run all pre-commit hooks locally
-make security   # Run bandit + safety scans
+make security   # Run advisory Bandit and pip-audit scans
 ```
 
 **🐳 Docker**
@@ -367,7 +358,7 @@ make docker-build    # Build Docker image
 make docker-test     # Run tests INSIDE container
 make docker-shell    # Interactive shell in container
 make docker-run      # Run workflow (e.g., make docker-run GENE=TP53)
-make docker-build-test # Clean, rebuild, and validate Docker image
+make docker-build-test # Clean debug output, build the image, and run container tests
 ```
 
 **📚 Documentation**
