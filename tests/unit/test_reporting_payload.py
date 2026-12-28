@@ -1595,6 +1595,12 @@ def test_review_tables_stay_inside_cards(tmp_path: Path) -> None:
         browser = pw.chromium.launch()
         page = browser.new_page(offline=True)
         page.set_content(html)
+        details = page.locator("#run-details")
+        assert not details.locator("#n_pass").is_visible()
+        assert page.locator("header").evaluate("h => h.offsetHeight") <= 64
+        details.locator("summary").first.click()
+        assert details.locator("#n_pass").is_visible()
+        details.locator("summary").first.click()
         page.evaluate("""() => {
             recomputeLive();
             document.getElementById('detail').innerHTML = gatesCard(G[0]) + conservationCard(G[0]);
