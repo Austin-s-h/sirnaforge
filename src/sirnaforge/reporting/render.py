@@ -211,6 +211,19 @@ tr.drawcap:hover td{background:#f9fafb}
 appearance:textfield;-moz-appearance:textfield}
 #topn::-webkit-outer-spin-button,#topn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 #topn[aria-invalid="true"]{border-color:var(--fail);background:#fee2e2}
+.review-scroll{overflow-x:auto}
+.review-scroll :is(td,th){overflow-wrap:anywhere;padding:8px 5px}
+.review-scroll table{table-layout:fixed}
+.gates-table th:first-child{width:21%}
+.gates-table th:last-child{width:25%}
+.gates-table th:nth-child(3){width:9%}
+.gates-table th:nth-child(4){width:14%}
+#species-review tbody th{text-transform:capitalize;color:var(--fg)}
+#species-review tbody tr:nth-child(odd){background:var(--bg)}
+@media screen{
+  .gates-table{min-width:660px}
+  #species-review table{min-width:540px}
+}
 /* Narrow viewports: the left pane's own 430px minimum plus a 40% track is wider than a phone or a
    half-screen window, and the grid does not wrap. Stacked, both panes keep their own scroll. */
 @media (max-width:820px){
@@ -223,6 +236,7 @@ appearance:textfield;-moz-appearance:textfield}
    panes, once. The controls are dropped because they cannot be operated on paper, and the print-only
    line says what the reader is therefore not seeing. */
 @media print{
+  .review-scroll{overflow:visible}
   html,body{height:auto}
   body{display:block;background:#fff}
   main{display:block;min-height:0}
@@ -714,8 +728,9 @@ function gatesCard(g){
     ${(!nu&&live.status==='unknown')?`<div class="warn"><b>Run verdict: ${esc(g.run_verdict)}.</b>
       No declared filter covers this rejection, so it cannot be re-derived from the ${live.gates.length}
       gates below, all of which are satisfied. Reported as not established.</div>`:''}
-    <table><thead><tr><th>Filter</th><th>Verdict</th><th>Value</th><th>Threshold</th>
-    <th>Scope</th><th>Stage</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <div class="review-scroll" role="region" aria-label="Gates" tabindex="0">
+    <table class="gates-table"><thead><tr><th>Filter</th><th>Verdict</th><th>Value</th><th>Threshold</th>
+    <th>Scope</th><th>Stage</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 // Distinct isoforms carrying the guide, over every isoform the run enumerated. Deliberately not the
 // enumeration count: a site can occur twice in one transcript, so the two differ.
@@ -896,14 +911,14 @@ function conservationFilterDiagnostic(){
 }
 
 function conservationCard(g){
-  const cell=sp=>{const d=consOf(g,sp), t=consTier(d);
-    if(!d){const diagnostic=conservationDiagnostic(g,sp);
-      return `<div><b>${esc(sp)}</b><span class="empty" data-evidence-state="${esc(diagnostic.state)}">${esc(diagnostic.label)}</span></div>`;}
-    const cls = t==='perfect' ? 'v-pass' : (t&&t.startsWith('seed-intact') ? 'v-warn' : 'v-fail');
-    return `<div><b>${sp}</b><span class="pill ${cls}">${esc(t)}</span>
-      <span class="empty"> nm ${fmt(d.nm)}, seed ${fmt(d.seed_mismatches)}</span></div>`;};
-  return `<div class="card"><h2>Cross-species conservation</h2>
-    <div class="kv">${CONS_SPECIES.map(cell).join('')}</div>
+  const rows=CONS_SPECIES.map(sp=>{
+    const d=consOf(g,sp),t=consTier(d);
+    const label=d?(t==='perfect'?'Exact match':t==='seed-intact 1 mm'?'Seed intact':'Alignment recorded'):conservationDiagnostic(g,sp).label;
+    return `<tr><th scope="row">${esc(sp)}</th><td>${esc(label)}</td><td>${esc(d?.gene||'—')}</td><td class="mono">${esc(d?.transcript||'—')}</td><td>${fmt(d?.nm)}</td><td>${fmt(d?.seed_mismatches)}</td></tr>`;
+  }).join('');
+  return `<div class="card" id="species-review"><h2>Cross-species conservation</h2>
+    <div class="review-scroll" role="region" aria-label="Species evidence" tabindex="0"><table><thead><tr><th style="width:16%">Species</th><th style="width:26%">Evidence</th><th style="width:13%">Gene</th><th style="width:21%">Transcript</th><th>Total mm</th><th>Seed mm</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="empty">mm = mismatches · — = no value reported</p>
     <p class="empty">Orthology source: ${esc(CONSERVATION_EVIDENCE.source||'not established')}
       · release ${esc(CONSERVATION_EVIDENCE.release||'unknown')}.</p>
     <p class="empty" style="margin:10px 0 0">Best ortholog alignment per species, from the off-target
