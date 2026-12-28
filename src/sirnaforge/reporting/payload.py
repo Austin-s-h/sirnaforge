@@ -1949,7 +1949,13 @@ def _ortholog_conservation(hits: pd.DataFrame) -> dict[str, dict[str, Any]]:
         seed = pd.to_numeric(group.get("seed_mismatches"), errors="coerce")
         order = nm.fillna(99) * 100 + seed.fillna(99)
         best = order.idxmin()
-        out[species or "query"] = {"nm": _num(nm.get(best)), "seed_mismatches": _num(seed.get(best))}
+        hit = group.loc[best].dropna()
+        out[species or "query"] = {
+            "nm": _num(nm.get(best)),
+            "seed_mismatches": _num(seed.get(best)),
+            "transcript": str(hit.get("rname") or "").strip(),
+            "gene": str(hit.get("hit_symbol") or hit.get("matched_symbol") or "").strip(),
+        }
     return out
 
 
