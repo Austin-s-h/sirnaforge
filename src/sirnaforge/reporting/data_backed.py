@@ -810,7 +810,9 @@ def _write_data_backed_html(store: ReportArtifactStore, output: Path, shard_dir:
     manifest = json.dumps(store.manifest, separators=(",", ":")).replace("<", "\\u003c").replace("&", "\\u0026")
     guide_index_file = store.manifest["reader"]["guide_index_file"]
     guide_index_script = f'<script src="{shard_dir}/{guide_index_file}"></script>'
-    html = _DATA_BACKED_TEMPLATE.replace("__GUIDES__", "window.SF_GUIDE_INDEX||[]")
+    html = _DATA_BACKED_TEMPLATE.replace(
+        "__GUIDES__", "Array.isArray(window.SF_GUIDE_INDEX) ? window.SF_GUIDE_INDEX : []"
+    )
     html = html.replace("__GUIDE_INDEX_SCRIPT__", guide_index_script).replace("__MANIFEST__", manifest)
     html = html.replace("__MODE__", str(store.manifest["report_mode"]))
     html = html.replace("__EVIDENCE_PANEL__", _evidence_panel(store.manifest))
@@ -1164,6 +1166,14 @@ async function showGuide(guide){const row=G.find(g=>g.guide===guide);if(!row)ret
  }).join('');
  const canonical=row.canonical_hit==='hit'?'hit':row.canonical_hit==='not_hit'?'not hit':'not established';
  panel.innerHTML=`<h2>${esc(guide)} · ${esc(row.status)}</h2>${gateEvidenceCopy(row)}${evidenceCopy(row)}<h3>Canonical transcript</h3><p>Guide is ${canonical} on the canonical transcript.</p><h3>Target transcript identity</h3>${isoforms?`<table><thead><tr><th>Gene · transcript</th><th>Canonical status and provenance</th><th>Candidate rows</th></tr></thead><tbody>${isoforms}</tbody></table>`:'<p>No transcript identity is established for this guide.</p>'}${candidateContext(d.candidates,d.isoforms)}<p>${row.candidate_rows} candidate rows · ${d.hits.length} classified hit rows · ${d.mirna.length} miRNA rows</p><h3>Named miRNA matches</h3>${d.mirna.length?`<table><thead><tr><th>miRNA</th><th>Database</th><th>Coordinate</th><th>Seed mismatches</th></tr></thead><tbody>${renderMirnaRows(d.mirna)}</tbody></table>`:'<p>No named miRNA matches were recorded.</p>'}<h3>Candidate rows</h3><pre>${esc(JSON.stringify(d.candidates,null,2))}</pre><h3>Off-target rows</h3><pre>${esc(JSON.stringify(d.hits,null,2))}</pre><h3>miRNA rows</h3><pre>${esc(JSON.stringify(d.mirna,null,2))}</pre>`;panel.innerHTML=panel.innerHTML.replace('<h3>Named miRNA matches</h3>',conservationCard(row)+'<h3>Named miRNA matches</h3>');const txSelect=document.querySelector('#candidate-transcript');if(txSelect)txSelect.addEventListener('change',()=>{const tx=txSelect.value,info=(d.isoforms||[]).find(i=>String(i.transcript_id||'')===tx)||{};document.querySelector('#candidate-map').innerHTML=candidateMap(d.candidates,tx,info);document.querySelector('#candidate-map-context').textContent=[info.gene_symbol||info.gene_id||'Unknown gene',tx,info.canonical==='canonical'?'Canonical':info.canonical==='other_isoform'?'Other isoform':'Unknown canonical status'].join(' · ');});}catch(e){panel.textContent=e.message;}}
+if (SHARD_DIR && !Array.isArray(window.SF_GUIDE_INDEX)) {
+ const alert = document.createElement('p');
+ alert.setAttribute('role', 'alert');
+ alert.textContent = `Report incomplete: the index could not be loaded. Keep the entire ${SHARD_DIR} folder beside this HTML file and reopen it. If the folder is present, check that it is complete and readable.`;
+ document.querySelector('header').appendChild(alert);
+ document.querySelector('main').style.display = 'none';
+ document.querySelectorAll('header input, header select, header button').forEach(control => control.disabled = true);
+} else {
 document.querySelector('#counts').textContent='Gate results: '+Object.entries(STATUS_COUNTS).map(([k,v])=>`${k}: ${v}`).join(' · ')+` · total ${G.length} · ${M.summary.passes_without_unresolved_evidence} passes without unresolved evidence`;
 document.querySelector('#gatecounts').textContent=(M.summary.filters||[]).map(f=>`${f.filter_id}: ${f.rejects} reject, ${f.warns} warn, ${f.unknowns} unknown`).join(' · ');
 for(const f of M.summary.filters){const o=document.createElement('option');o.value=f.filter_id;o.textContent=f.filter_id;document.querySelector('#gate').appendChild(o);}
@@ -1176,4 +1186,5 @@ document.querySelectorAll('[data-conservation]').forEach(box=>box.addEventListen
 const conservationSeed=document.querySelector('#cons-seed');if(conservationSeed)conservationSeed.addEventListener('change',()=>{F.conservedSeed=conservationSeed.checked;syncFilterState();currentPage=0;renderRows();});
 if(window.addEventListener)window.addEventListener('hashchange',()=>{restoreFilterState();currentPage=0;renderRows();});
 renderRows();
+}
 </script></body></html>"""

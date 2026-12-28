@@ -18,6 +18,23 @@ const {chromium} = require('playwright');
         page.on('request', r => {if (/^https?:/.test(r.url())) external.push(r.url());});
         const file = path.join(root, `${mode}-${state}.html`);
         await page.goto(pathToFileURL(file).href);
+        if (mode === 'data_backed') {
+          const probe = await browser.newPage();
+          const index = '**/guide-index.js';
+          await probe.route(index, route => route.abort());
+          await probe.goto(pathToFileURL(file).href);
+          assert.match(await probe.locator('header [role=alert]').innerText(), /Report incomplete:.*folder/);
+          assert.equal(await probe.locator('#counts').textContent(), '');
+          assert.equal(await probe.locator('main').isVisible(), false);
+          await probe.unroute(index);
+          await probe.route(index, route => route.fulfill({
+            contentType: 'application/javascript', body: 'window.SF_GUIDE_INDEX=[];'
+          }));
+          await probe.reload();
+          assert.equal(await probe.locator('header [role=alert]').count(), 0);
+          assert.match(await probe.locator('#counts').innerText(), /total 0\b/);
+          await probe.close();
+        }
         if (mode === 'compact_single_file') {
           await page.waitForSelector('#idx tbody tr');
           assert.equal(await page.locator('#evidence-unresolved').count(), state === 'resolved' ? 0 : 1);
