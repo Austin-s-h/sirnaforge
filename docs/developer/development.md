@@ -199,8 +199,7 @@ siRNAforge follows a simple two-branch model that keeps `master` stable while en
 
 This structure helps prevent accidental “production releases” from everyday feature merges while still allowing frequent Docker image publishing for preview/testing.
 
-```{raw} html
-<div class="mermaid">
+```{mermaid}
 flowchart LR
     subgraph Work[Daily Development]
         F1[feature/*] --> PR1[PR to dev]
@@ -218,9 +217,8 @@ flowchart LR
 
     subgraph Pre[Pre-release / Preview]
         D --> CI3[CI + Dev publish]
-        CI3 --> DOCKER_DEV[Publish Docker (dev tag)]
+        CI3 --> DOCKER_DEV["Publish Docker (dev tag)"]
     end
-</div>
 ```
 
 ### How to Work Day-to-Day

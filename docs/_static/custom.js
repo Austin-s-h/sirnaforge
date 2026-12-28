@@ -1,47 +1,6 @@
 // Custom JavaScript for siRNAforge documentation
 
-// Load Mermaid library and initialize diagrams
 document.addEventListener('DOMContentLoaded', function() {
-    // Load Mermaid from CDN
-    var script = document.createElement('script');
-    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@10.6.1/dist/mermaid.min.js';
-    script.onload = function() {
-        // Initialize Mermaid with custom theme
-        mermaid.initialize({
-            startOnLoad: true,
-            theme: 'default',
-            themeVariables: {
-                primaryColor: '#2980b9',
-                primaryTextColor: '#2c3e50',
-                primaryBorderColor: '#3498db',
-                lineColor: '#34495e',
-                secondaryColor: '#ecf0f1',
-                tertiaryColor: '#e74c3c',
-                background: '#ffffff',
-                mainBkg: '#ffffff',
-                secondBkg: '#f8f9fa'
-            },
-            flowchart: {
-                useMaxWidth: true,
-                htmlLabels: true,
-                curve: 'basis'
-            },
-            sequence: {
-                useMaxWidth: true,
-                wrap: true,
-                diagramMarginX: 50,
-                diagramMarginY: 10
-            },
-            gantt: {
-                useMaxWidth: true
-            }
-        });
-
-        // Process all mermaid diagrams
-        mermaid.run();
-    };
-    document.head.appendChild(script);
-
     // Enhanced search functionality
     function enhanceSearch() {
         var searchInput = document.querySelector('input[type="search"]');

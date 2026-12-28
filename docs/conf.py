@@ -213,4 +213,6 @@ intersphinx_mapping = reachable_intersphinx_mapping(
 
 # Program output configuration (for live CLI examples)
 # Commands use the executable from the environment running Sphinx
+# Rich reads the terminal width in help subprocesses spawned by Sphinx.
+os.environ["COLUMNS"] = "132"
 programoutput_prompt_template = "$ {command}\n{output}"

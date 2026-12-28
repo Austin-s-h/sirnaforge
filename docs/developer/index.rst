@@ -1,27 +1,25 @@
 Developer Documentation
 =======================
 
-This section contains documentation for developers working on or extending siRNAforge.
-
 .. toctree::
-   :maxdepth: 2
+   :caption: Working on the project
+   :maxdepth: 1
 
    architecture
    development
    testing_guide
+
+.. toctree::
+   :caption: Performance and chemical modifications
+   :maxdepth: 1
+
    performance_review
    chemical_modification_review
+
+.. toctree::
+   :caption: ZFN backend and validation
+   :maxdepth: 1
+
    zfn_backend_tuning
    zfn_nextflow_bridge_validation
    zfn_hg38_primary_test_commands
-
-Quick Links
------------
-
-- **Architecture Overview**: System design and data flow
-- **Development Setup**: Environment setup and contribution guidelines
-- **Testing Guide**: Test categories, Docker testing, and running tests
-- **Chemical Modifications**: Review of modification implementation
-- **ZFN Backend Tuning**: Why `pyahocorasick` is first choice and where `fm_index` fits
-- **ZFN Nextflow Bridge Validation**: Internal bridge behavior and sanity checks
-- **ZFN hg38 Primary Commands**: Manual real-genome validation commands

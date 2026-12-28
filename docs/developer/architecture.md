@@ -14,8 +14,7 @@ Use this page as a map. Skim the diagrams and the “Architectural Layers” sec
 
 siRNAforge is built as a modern Python package with clear separation of concerns, type safety, and extensibility. The architecture follows domain-driven design principles with distinct layers for different responsibilities.
 
-```{raw} html
-<div class="mermaid">
+```{mermaid}
 graph TD
     A[CLI Interface] --> B[Workflow Orchestration]
     B --> C[Core Algorithms]
@@ -47,13 +46,11 @@ graph TD
     style C fill:#e8f5e8
     style D fill:#fff3e0
     style E fill:#fce4ec
-</div>
 ```
 
 ## System Architecture Flow
 
-```{raw} html
-<div class="mermaid">
+```{mermaid}
 sequenceDiagram
     participant User
     participant CLI
@@ -79,13 +76,11 @@ sequenceDiagram
 
     Workflow->>CLI: results_summary
     CLI->>User: formatted_output + files
-</div>
 ```
 
 ## Package Structure
 
-```{raw} html
-<div class="mermaid">
+```{mermaid}
 graph TB
     subgraph "siRNAforge Package"
         A[__init__.py<br/>Version & Config]
@@ -161,7 +156,6 @@ graph TB
     style K fill:#f3e5f5
     style S fill:#f3e5f5
     style T fill:#f3e5f5
-</div>
 ```
 
 ### Directory Structure
