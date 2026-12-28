@@ -52,7 +52,7 @@ jobs:
         make docs
         touch docs/_build/html/.nojekyll
 
-    - name: Check Mermaid rendering in Chrome
+    - name: Check CLI help and Mermaid rendering in Chrome
       run: |
         python -m pip install playwright==1.51.0
         python scripts/check_docs_diagrams.py
