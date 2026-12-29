@@ -88,7 +88,7 @@ jobs:
       # the report (#103) and the .nf evidence emission (#100) run for real, and until now it ran in no
       # workflow at all. Push the loaded image after its smoke checks and the locked container suite.
       - name: 🐳 Build Docker image (load locally, do not push yet)
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./docker/Dockerfile
