@@ -853,7 +853,7 @@ def _write_paged_html(store: ReportArtifactStore, output: Path, shard_dir: Path)
     html = html.replace(
         "__CONSERVATION_FILTER_CONTROL__", _conservation_filter_control(store.manifest["conservation_evidence"])
     )
-    html = html.replace("__SHARD_DIR__", "").replace(
+    html = html.replace("__SHARD_DIR__", json.dumps("")).replace(
         "__STATUS_COUNTS__", json.dumps(store.manifest["summary"]["status_counts"])
     )
     before, after = html.split("<!--__INLINE_SHARDS__-->", 1)

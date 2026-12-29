@@ -279,6 +279,7 @@ markers = [
   "requires_docker: Test requires Docker daemon on host machine",
   "requires_nextflow: Test requires Nextflow pipeline execution",
   "requires_network: Test requires internet connectivity",
+  "requires_browser: Report layout checks using Python Playwright and Chromium",
   "requires_tools: Test requires external bioinformatics tools (bwa-mem2, samtools, etc.)", # === Test Tiers (auto-assigned by conftest.py hook) ===
   "dev: Local development tier - fast iteration (auto-assigned to unit tests)",
   "ci: CI/CD tier - quick validation (auto-assigned to smoke tests)",
