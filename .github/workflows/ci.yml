@@ -21,7 +21,8 @@ permissions:
 jobs:
   test-matrix:
     name: Locked Pixi tests (${{ matrix.environment }})
-    runs-on: ubuntu-latest
+    # Playwright 1.51 cannot install Chromium on Ubuntu 26.04.
+    runs-on: ${{ matrix.environment == 'dev' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
