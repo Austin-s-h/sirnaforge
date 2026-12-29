@@ -5,7 +5,7 @@ WORKDIR /opt/sirnaforge
 COPY pixi.toml pixi.lock ./
 RUN pixi install --locked -e "$PIXI_ENV"
 
-FROM debian:bookworm-slim@sha256:7ff6ba31527b9e336162fa061746c366c4b2032f4d2cff2078bea43f78efe3f8 AS runtime
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS runtime
 ARG PIXI_ENV=runtime
 ARG VERSION
 ARG SRC_FINGERPRINT
