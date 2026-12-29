@@ -21,7 +21,8 @@ permissions:
 jobs:
   test-matrix:
     name: Locked Pixi tests (${{ matrix.environment }})
-    runs-on: ubuntu-latest
+    # Playwright 1.51 cannot install Chromium on Ubuntu 26.04.
+    runs-on: ${{ matrix.environment == 'dev' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -81,6 +82,13 @@ jobs:
       run: |
         pixi run --locked -e docs install-app
         make docs
+
+    - name: Check offline report layout in Chromium
+      if: matrix.environment == 'dev'
+      run: |
+        pixi run --locked -e dev python -m pip install -r tests/browser/requirements.txt
+        pixi run --locked -e dev python -m playwright install --with-deps chromium
+        pixi run --locked -e dev python -m pytest -n 0 -m requires_browser
 
     - name: Verify lock remains unchanged
       run: git diff --exit-code -- pixi.lock

@@ -90,6 +90,7 @@ def _embed(value: Any) -> str:
 
 _TEMPLATE = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>siRNAforge report — {{ p.run.gene_query }}</title>
 <style>
 :root{--bg:#fbfbfc;--fg:#1a1d21;--mut:#6b7280;--line:#e5e7eb;--card:#fff;
@@ -104,8 +105,17 @@ _TEMPLATE = r"""<!DOCTYPE html>
 html,body{height:100%}
 body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);
 color:var(--fg);display:flex;flex-direction:column}
-header{flex:0 0 auto;padding:18px 24px;border-bottom:1px solid var(--line);background:var(--card)}
-h1{margin:0 0 4px;font-size:17px;font-weight:650}
+header{flex:0 0 auto;display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;
+padding:8px clamp(12px,2vw,24px);border-bottom:1px solid var(--line);background:var(--card);
+overflow-wrap:anywhere}
+h1{margin:0 auto 0 0;font-size:16px;font-weight:650}
+header summary{cursor:pointer;color:var(--acc);font-weight:600}
+header details[open]{flex-basis:100%}
+header details[open]>summary{margin-bottom:6px}
+header .coverage,#threshold-note{font-size:12px;color:var(--unk)}
+#threshold-note:empty{display:none}
+.run-info{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+@media screen{header{max-height:40vh;overflow:auto}}
 .sub{color:var(--mut);font-size:12.5px}
 /* `grid-template-rows:minmax(0,1fr)` as well as `min-height:0`: an auto-sized row takes its height from
    its content, which is how a pane 5,000 rows tall overflows a box that was told to be short. */
@@ -211,6 +221,19 @@ tr.drawcap:hover td{background:#f9fafb}
 appearance:textfield;-moz-appearance:textfield}
 #topn::-webkit-outer-spin-button,#topn::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 #topn[aria-invalid="true"]{border-color:var(--fail);background:#fee2e2}
+.review-scroll{overflow-x:auto}
+.review-scroll :is(td,th){overflow-wrap:anywhere;padding:8px 5px}
+.review-scroll table{table-layout:fixed}
+.gates-table th:first-child{width:21%}
+.gates-table th:last-child{width:25%}
+.gates-table th:nth-child(3){width:9%}
+.gates-table th:nth-child(4){width:14%}
+#species-review tbody th{text-transform:capitalize;color:var(--fg)}
+#species-review tbody tr:nth-child(odd){background:var(--bg)}
+@media screen{
+  .gates-table{min-width:660px}
+  #species-review table{min-width:540px}
+}
 /* Narrow viewports: the left pane's own 430px minimum plus a 40% track is wider than a phone or a
    half-screen window, and the grid does not wrap. Stacked, both panes keep their own scroll. */
 @media (max-width:820px){
@@ -223,6 +246,7 @@ appearance:textfield;-moz-appearance:textfield}
    panes, once. The controls are dropped because they cannot be operated on paper, and the print-only
    line says what the reader is therefore not seeing. */
 @media print{
+  .review-scroll{overflow:visible}
   html,body{height:auto}
   body{display:block;background:#fff}
   main{display:block;min-height:0}
@@ -238,25 +262,34 @@ appearance:textfield;-moz-appearance:textfield}
 }
 </style></head><body>
 <header>
-  {# Every number in this header counts the guides the FILE holds. `p.run.guides` is that count
-     (payload._select_embedded); the run's own total is named beside it whenever the two differ, and
-     never substituted for it. A header that headlined the run's 5,706 while the file held 5,000 was
-     the sharpest form of that defect: the agreement line then read "0/1,424 run PASS contradicted"
-     as a coverage claim over 41 guides the reader could not open. #}
-  <h1>siRNAforge — {{ p.run.gene_query }} ·
-    {{ '{:,}'.format(p.run.guides) }} guides{% if p.run.guides_dropped %} of the run's
-    {{ '{:,}'.format(p.run.guides_total) }}{% endif %}</h1>
-  <div class="sub">
-    {{ '{:,}'.format(p.run.candidate_rows) }}{% if p.run.candidate_rows_total != p.run.candidate_rows %}
-    of the run's {{ '{:,}'.format(p.run.candidate_rows_total) }}{% endif %}
-    candidate rows collapsed onto guide sequence ·
-    {{ '{:,}'.format(p.run.hit_rows) }} alignments
-    (<span class="liab">{{ '{:,}'.format(p.run.liability_rows) }} liabilities</span>,
-     <span class="nonliab">{{ '{:,}'.format(p.run.non_liability_rows) }} not liabilities</span>) ·
-    payload schema {{ p.schema_version }} · profile {{ p.provenance.policy_profile }} ·
-    run mode {{ p.provenance.run_mode }} · gates from {{ p.provenance.policy_source }} ·
-    sirnaforge {{ p.provenance.tool_version }}
+  <h1>siRNAforge — {{ p.run.gene_query }}</h1>
+  {% if p.run.guides_dropped %}
+  <strong class="coverage">{{ '{:,}'.format(p.run.guides) }} guides of the run's {{ '{:,}'.format(p.run.guides_total) }} embedded</strong>
+  {% endif %}
+  <span id="threshold-note" aria-live="polite"></span>
+  {% if p.run.unresolved_guides %}
+  <details class="sub" id="evidence-unresolved">
+    <summary>{{ p.run.unresolved_guides }} guides with unresolved evidence</summary>
+    <p>Active gate or screening evidence is unavailable or not established. Inspect each guide's
+      evidence notices and recorded scope; absent matches do not establish zero hits.</p>
+    <button class="cartbtn" id="show-unresolved" aria-controls="idx" aria-pressed="false">Show unresolved guides</button>
+  </details>
+  {% endif %}
+  <details class="sub" id="run-details">
+    <summary>Run details</summary>
+    <div class="run-info">
+  {% if p.run.guides_dropped %}
+  <div class="warn" style="margin-top:8px">
+    <b>{{ '{:,}'.format(p.run.guides_dropped) }} of the run's {{ '{:,}'.format(p.run.guides_total) }}
+    guides are not in this file.</b> The embed limit is
+    {{ '{:,}'.format(p.run.guide_embed_limit) }} guides, and they cannot be searched, carted or
+    exported here. Not embedded, by verdict:
+    {% for status, n in p.run.guides_dropped_by_status.items() %}{{ '{:,}'.format(n) }} {{ status }}{{ ", " if not loop.last }}{% endfor %}.
+    {% if dropped_shippable %}<b>{{ '{:,}'.format(dropped_shippable) }} of them are not rejections</b> —
+    re-run the report with a higher guide limit to see them.{% else %}All of them are guides the run
+    and this report agree to reject.{% endif %}
   </div>
+  {% endif %}
   {# The four counts are Jinja-seeded with the run's own and re-rendered by renderStatusPills() the
      moment a threshold moves: frozen pills beside a live map is the same defect as a frozen legend. The
      agreement line is NOT re-derived, because comparing the run to a threshold the run never used is not
@@ -274,22 +307,21 @@ appearance:textfield;-moz-appearance:textfield}
     <b>{{ p.run.agreement.contradicted_run_pass }}</b>/{{ p.run.agreement.run_pass_guides }} run PASS
     contradicted, <b>{{ p.run.agreement.overruled_run_fail }}</b> run rejections overruled,
     <b>{{ p.run.agreement.run_failed_not_rederivable }}</b> run rejections not re-derivable here
-    — all four counted over those same {{ '{:,}'.format(p.run.guides) }}, at the run's own
-    thresholds.<span id="agreestale"></span></div>
+    at the run's own thresholds.<span id="agreestale"></span></div>
     {% endif %}
   </div>
-  {% if p.run.guides_dropped %}
-  <div class="warn" style="margin-top:8px">
-    <b>{{ '{:,}'.format(p.run.guides_dropped) }} of the run's {{ '{:,}'.format(p.run.guides_total) }}
-    guides are not in this file.</b> The embed limit is
-    {{ '{:,}'.format(p.run.guide_embed_limit) }} guides, and they cannot be searched, carted or
-    exported here. Not embedded, by verdict:
-    {% for status, n in p.run.guides_dropped_by_status.items() %}{{ '{:,}'.format(n) }} {{ status }}{{ ", " if not loop.last }}{% endfor %}.
-    {% if dropped_shippable %}<b>{{ '{:,}'.format(dropped_shippable) }} of them are not rejections</b> —
-    re-run the report with a higher guide limit to see them.{% else %}All of them are guides the run
-    and this report agree to reject.{% endif %}
+  <div class="sub">
+    {{ '{:,}'.format(p.run.candidate_rows) }}{% if p.run.candidate_rows_total != p.run.candidate_rows %}
+    of the run's {{ '{:,}'.format(p.run.candidate_rows_total) }}{% endif %}
+    candidate rows collapsed onto guide sequence ·
+    {{ '{:,}'.format(p.run.hit_rows) }} alignments
+    (<span class="liab">{{ '{:,}'.format(p.run.liability_rows) }} liabilities</span>,
+     <span class="nonliab">{{ '{:,}'.format(p.run.non_liability_rows) }} not liabilities</span>) ·
+    payload schema {{ p.schema_version }} · profile {{ p.provenance.policy_profile }} ·
+    run mode {{ p.provenance.run_mode }} · gates from {{ p.provenance.policy_source }} ·
+    sirnaforge {{ p.provenance.tool_version }}
   </div>
-  {% endif %}
+  {% if p.run.get("csv_summary") %}<div>{{ p.run.csv_summary }}</div>{% endif %}
   {# Finding 8: the embedded off-target scope, stated once, at run level, with its own arithmetic. #}
   <div class="sub" style="margin-top:6px">
     <b>Off-target scope.</b> Per-alignment detail is embedded for {{ p.run.embed_scope }} only:
@@ -318,14 +350,8 @@ appearance:textfield;-moz-appearance:textfield}
     </details>
     {% endif %}
   </div>
-  {% if p.run.unresolved_guides %}
-  <details class="sub" style="margin-top:6px" id="evidence-unresolved">
-    <summary>{{ p.run.unresolved_guides }} guides with unresolved evidence</summary>
-    <p>Active gate or screening evidence is unavailable or not established. Inspect each guide's
-      evidence notices and recorded scope; absent matches do not establish zero hits.</p>
-    <button class="cartbtn" id="show-unresolved" aria-controls="idx" aria-pressed="false">Show unresolved guides</button>
+    </div>
   </details>
-  {% endif %}
   {# Only ever seen on paper (`.printonly`), where the controls are dropped because they cannot be
      operated there. What a printed copy cannot show, it says. #}
   <div class="printonly sub" style="margin-top:6px"><b>Printed copy.</b> The thresholds and filters are
@@ -713,8 +739,9 @@ function gatesCard(g){
     ${(!nu&&live.status==='unknown')?`<div class="warn"><b>Run verdict: ${esc(g.run_verdict)}.</b>
       No declared filter covers this rejection, so it cannot be re-derived from the ${live.gates.length}
       gates below, all of which are satisfied. Reported as not established.</div>`:''}
-    <table><thead><tr><th>Filter</th><th>Verdict</th><th>Value</th><th>Threshold</th>
-    <th>Scope</th><th>Stage</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    <div class="review-scroll" role="region" aria-label="Gates" tabindex="0">
+    <table class="gates-table"><thead><tr><th>Filter</th><th>Verdict</th><th>Value</th><th>Threshold</th>
+    <th>Scope</th><th>Stage</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
 }
 // Distinct isoforms carrying the guide, over every isoform the run enumerated. Deliberately not the
 // enumeration count: a site can occur twice in one transcript, so the two differ.
@@ -778,7 +805,7 @@ function offtargetCard(g,idx){
          charted and gated, but this file holds no row for them — so the table below is not the whole
          picture for a guide you could shortlist.</div>`
       : `<p class="empty">${outside} of this guide's ${g.liability_count} liability alignments lie outside
-         the embedded scope of ${esc(EMBED_SCOPE)}: counted, charted and gated, but not itemised here. The header states how
+         the embedded scope of ${esc(EMBED_SCOPE)}: counted, charted and gated, but not itemised here. See Run details for how
          much of this run sits outside that scope.</p>`;
   const split = SCREENED_SPECIES.filter(sp=>liabOf(g,sp)).map(sp=>`${esc(sp)} ${liabOf(g,sp)}`).join(', ');
   return `<div class="card"><h2>Off-targets by gene — ${g.liability_count} liabilit${g.liability_count===1?'y':'ies'}
@@ -895,14 +922,14 @@ function conservationFilterDiagnostic(){
 }
 
 function conservationCard(g){
-  const cell=sp=>{const d=consOf(g,sp), t=consTier(d);
-    if(!d){const diagnostic=conservationDiagnostic(g,sp);
-      return `<div><b>${esc(sp)}</b><span class="empty" data-evidence-state="${esc(diagnostic.state)}">${esc(diagnostic.label)}</span></div>`;}
-    const cls = t==='perfect' ? 'v-pass' : (t&&t.startsWith('seed-intact') ? 'v-warn' : 'v-fail');
-    return `<div><b>${sp}</b><span class="pill ${cls}">${esc(t)}</span>
-      <span class="empty"> nm ${fmt(d.nm)}, seed ${fmt(d.seed_mismatches)}</span></div>`;};
-  return `<div class="card"><h2>Cross-species conservation</h2>
-    <div class="kv">${CONS_SPECIES.map(cell).join('')}</div>
+  const rows=CONS_SPECIES.map(sp=>{
+    const d=consOf(g,sp),t=consTier(d);
+    const label=d?(t==='perfect'?'Exact match':t==='seed-intact 1 mm'?'Seed intact':'Alignment recorded'):conservationDiagnostic(g,sp).label;
+    return `<tr><th scope="row">${esc(sp)}</th><td>${esc(label)}</td><td>${esc(d?.gene||'—')}</td><td class="mono">${esc(d?.transcript||'—')}</td><td>${fmt(d?.nm)}</td><td>${fmt(d?.seed_mismatches)}</td></tr>`;
+  }).join('');
+  return `<div class="card" id="species-review"><h2>Cross-species conservation</h2>
+    <div class="review-scroll" role="region" aria-label="Species evidence" tabindex="0"><table><thead><tr><th style="width:16%">Species</th><th style="width:26%">Evidence</th><th style="width:13%">Gene</th><th style="width:21%">Transcript</th><th>Total mm</th><th>Seed mm</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="empty">mm = mismatches · — = no value reported</p>
     <p class="empty">Orthology source: ${esc(CONSERVATION_EVIDENCE.source||'not established')}
       · release ${esc(CONSERVATION_EVIDENCE.release||'unknown')}.</p>
     <p class="empty" style="margin:10px 0 0">Best ortholog alignment per species, from the off-target
@@ -1636,6 +1663,8 @@ function renderStatusPills(){
     const el=document.getElementById('n_'+k); if(el) el.textContent=n[k].toLocaleString();
   }
   const moved=FILTERS.filter(f=>liveThreshold(f)!==f.threshold).length;
+  const note=document.getElementById('threshold-note');
+  if(note) note.textContent=moved ? `${moved} threshold${moved===1?'':'s'} changed` : '';
   const basis=document.getElementById('cbasis');
   if(basis) basis.textContent = moved
     ? `, at your thresholds — ${moved} moved from the run's`
@@ -2013,6 +2042,15 @@ function applyFragmentState(raw){
 // consequence. Anything reintroducing a bare top-level DOM read would also be the thing that makes this
 // evaluator impossible to exercise apart from a browser.
 function wireUI(){
+  // Print the audit information without changing the reader's disclosure state.
+  const runDetails=document.getElementById('run-details');
+  let restoreClosed=false;
+  window.addEventListener('beforeprint',()=>{
+    if(!runDetails.open){restoreClosed=true;runDetails.open=true;}
+  });
+  window.addEventListener('afterprint',()=>{
+    if(restoreClosed){runDetails.open=false;restoreClosed=false;}
+  });
   // Sorting, by mouse and by keyboard. `<th onclick>` with the default `tabIndex` of -1 is not a control:
   // it could not be focused, Enter and Space did nothing, and the sort was unreachable without a pointer.
   document.querySelectorAll('#idx th[data-k]').forEach(th=>{

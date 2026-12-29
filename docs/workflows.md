@@ -55,16 +55,6 @@ sirnaforge search TP53 -o transcripts.fasta
 sirnaforge design transcripts.fasta -o candidates.csv --top-n 20
 ```
 
-## Batch Processing
-
-Process multiple genes efficiently:
-
-```bash
-for gene in TP53 BRCA1 EGFR KRAS; do
-  sirnaforge workflow $gene --output-dir results/$gene
-done
-```
-
 ## ZFN Workflow
 
 > ### ⚠️ EXPERIMENTAL — results are not decision-grade

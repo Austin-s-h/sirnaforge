@@ -44,6 +44,7 @@ from sirnaforge.reporting.payload import (
     STATUSES,
     VERDICT_WARN,
     ReportInputError,
+    _csv_summary,
     _evaluate,
     _flag,
     _gate_panel,
@@ -158,6 +159,7 @@ def write_report_from_run(
 
     phase_started = time.perf_counter()
     _derive_normalized_tables(store, run_root, policy=policy)
+    store.manifest["summary"]["csv_summary"] = _csv_summary(sorted(run_root.glob("**/candidates_all.csv"))[0])
     phases["normalized_table_build"] = time.perf_counter() - phase_started
     shard_dir = store.root / ".render-shards"
     phase_started = time.perf_counter()
@@ -188,7 +190,7 @@ def write_report_from_run(
         "phases_seconds": phases,
         "peak_rss_bytes": _peak_rss_bytes(),
         "peak_memory_scope": "process_lifetime",
-        "report_mode": "data_backed",
+        "report_mode": selected,
     }
     phase_started = time.perf_counter()
     if selected == "data_backed":
@@ -809,9 +811,14 @@ def _write_data_backed_html(store: ReportArtifactStore, output: Path, shard_dir:
     summary = store.manifest["summary"]
     manifest = json.dumps(store.manifest, separators=(",", ":")).replace("<", "\\u003c").replace("&", "\\u0026")
     guide_index_file = store.manifest["reader"]["guide_index_file"]
-    guide_index_script = f'<script src="{shard_dir}/{guide_index_file}"></script>'
-    html = _DATA_BACKED_TEMPLATE.replace("__GUIDES__", "window.SF_GUIDE_INDEX||[]")
+    guide_index_src = escape(f"{shard_dir}/{guide_index_file}", quote=True)
+    guide_index_script = f'<script src="{guide_index_src}"></script>'
+    shard_dir_literal = json.dumps(shard_dir, separators=(",", ":")).replace("<", "\\u003c")
+    html = _DATA_BACKED_TEMPLATE.replace(
+        "__GUIDES__", "Array.isArray(window.SF_GUIDE_INDEX) ? window.SF_GUIDE_INDEX : []"
+    )
     html = html.replace("__GUIDE_INDEX_SCRIPT__", guide_index_script).replace("__MANIFEST__", manifest)
+    html = html.replace("<header>", "<header><div>" + escape(summary["csv_summary"]) + "</div>", 1)
     html = html.replace("__MODE__", str(store.manifest["report_mode"]))
     html = html.replace("__EVIDENCE_PANEL__", _evidence_panel(store.manifest))
     unresolved_count = store.manifest["summary"]["unresolved_guides"]
@@ -820,7 +827,9 @@ def _write_data_backed_html(store: ReportArtifactStore, output: Path, shard_dir:
     html = html.replace(
         "__CONSERVATION_FILTER_CONTROL__", _conservation_filter_control(store.manifest["conservation_evidence"])
     )
-    html = html.replace("__SHARD_DIR__", shard_dir).replace("__STATUS_COUNTS__", json.dumps(summary["status_counts"]))
+    html = html.replace("__SHARD_DIR__", shard_dir_literal).replace(
+        "__STATUS_COUNTS__", json.dumps(summary["status_counts"])
+    )
     html = html.replace("<!--__INLINE_SHARDS__-->", "")
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(html)
@@ -833,9 +842,9 @@ def _write_paged_html(store: ReportArtifactStore, output: Path, shard_dir: Path)
         row["shard"] = index // _SHARD_GUIDES
     data = json.dumps(guides, separators=(",", ":")).replace("<", "\\u003c").replace("&", "\\u0026")
     manifest = json.dumps(store.manifest, separators=(",", ":")).replace("<", "\\u003c").replace("&", "\\u0026")
-    scripts = "\n".join(path.read_text() for path in sorted(shard_dir.glob("*.js")))
     html = _DATA_BACKED_TEMPLATE.replace("__GUIDES__", data).replace("__MANIFEST__", manifest)
     html = html.replace("__GUIDE_INDEX_SCRIPT__", "")
+    html = html.replace("<header>", "<header><div>" + escape(store.manifest["summary"]["csv_summary"]) + "</div>", 1)
     html = html.replace("__MODE__", str(store.manifest["report_mode"]))
     html = html.replace("__EVIDENCE_PANEL__", _evidence_panel(store.manifest))
     unresolved_count = store.manifest["summary"]["unresolved_guides"]
@@ -844,12 +853,19 @@ def _write_paged_html(store: ReportArtifactStore, output: Path, shard_dir: Path)
     html = html.replace(
         "__CONSERVATION_FILTER_CONTROL__", _conservation_filter_control(store.manifest["conservation_evidence"])
     )
-    html = html.replace("__SHARD_DIR__", "").replace(
+    html = html.replace("__SHARD_DIR__", json.dumps("")).replace(
         "__STATUS_COUNTS__", json.dumps(store.manifest["summary"]["status_counts"])
     )
-    html = html.replace("<!--__INLINE_SHARDS__-->", f"<script>\n{scripts}\n</script>")
+    before, after = html.split("<!--__INLINE_SHARDS__-->", 1)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(html)
+    with output.open("w", encoding="utf-8") as stream:
+        stream.write(before)
+        for path in sorted(shard_dir.glob("*.js")):
+            stream.write("<script>\n")
+            with path.open(encoding="utf-8") as source:
+                shutil.copyfileobj(source, stream)
+            stream.write("\n</script>\n")
+        stream.write(after)
 
 
 def _unresolved_control(count: int) -> str:
@@ -1050,7 +1066,7 @@ _DATA_BACKED_TEMPLATE = r"""<!doctype html><html lang="en"><head><meta charset="
 <!--__INLINE_SHARDS__-->
 __GUIDE_INDEX_SCRIPT__
 <script>
-const PAGE_SIZE=50;let currentPage=0;const G=__GUIDES__, M=__MANIFEST__, SHARD_DIR='__SHARD_DIR__', STATUS_COUNTS=__STATUS_COUNTS__;
+const PAGE_SIZE=50;let currentPage=0;const G=__GUIDES__, M=__MANIFEST__, SHARD_DIR=__SHARD_DIR__, STATUS_COUNTS=__STATUS_COUNTS__;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function renderRows(){const q=document.querySelector('#search').value.trim().toUpperCase(),st=document.querySelector('#status').value;
  const gate=document.querySelector('#gate').selectedIndex-1,result=document.querySelector('#gate-result').value;
@@ -1164,7 +1180,15 @@ async function showGuide(guide){const row=G.find(g=>g.guide===guide);if(!row)ret
  }).join('');
  const canonical=row.canonical_hit==='hit'?'hit':row.canonical_hit==='not_hit'?'not hit':'not established';
  panel.innerHTML=`<h2>${esc(guide)} · ${esc(row.status)}</h2>${gateEvidenceCopy(row)}${evidenceCopy(row)}<h3>Canonical transcript</h3><p>Guide is ${canonical} on the canonical transcript.</p><h3>Target transcript identity</h3>${isoforms?`<table><thead><tr><th>Gene · transcript</th><th>Canonical status and provenance</th><th>Candidate rows</th></tr></thead><tbody>${isoforms}</tbody></table>`:'<p>No transcript identity is established for this guide.</p>'}${candidateContext(d.candidates,d.isoforms)}<p>${row.candidate_rows} candidate rows · ${d.hits.length} classified hit rows · ${d.mirna.length} miRNA rows</p><h3>Named miRNA matches</h3>${d.mirna.length?`<table><thead><tr><th>miRNA</th><th>Database</th><th>Coordinate</th><th>Seed mismatches</th></tr></thead><tbody>${renderMirnaRows(d.mirna)}</tbody></table>`:'<p>No named miRNA matches were recorded.</p>'}<h3>Candidate rows</h3><pre>${esc(JSON.stringify(d.candidates,null,2))}</pre><h3>Off-target rows</h3><pre>${esc(JSON.stringify(d.hits,null,2))}</pre><h3>miRNA rows</h3><pre>${esc(JSON.stringify(d.mirna,null,2))}</pre>`;panel.innerHTML=panel.innerHTML.replace('<h3>Named miRNA matches</h3>',conservationCard(row)+'<h3>Named miRNA matches</h3>');const txSelect=document.querySelector('#candidate-transcript');if(txSelect)txSelect.addEventListener('change',()=>{const tx=txSelect.value,info=(d.isoforms||[]).find(i=>String(i.transcript_id||'')===tx)||{};document.querySelector('#candidate-map').innerHTML=candidateMap(d.candidates,tx,info);document.querySelector('#candidate-map-context').textContent=[info.gene_symbol||info.gene_id||'Unknown gene',tx,info.canonical==='canonical'?'Canonical':info.canonical==='other_isoform'?'Other isoform':'Unknown canonical status'].join(' · ');});}catch(e){panel.textContent=e.message;}}
-document.querySelector('#counts').textContent='Gate results: '+Object.entries(STATUS_COUNTS).map(([k,v])=>`${k}: ${v}`).join(' · ')+` · total ${G.length} · ${M.summary.passes_without_unresolved_evidence} passes without unresolved evidence`;
+if (SHARD_DIR && !Array.isArray(window.SF_GUIDE_INDEX)) {
+ const alert = document.createElement('p');
+ alert.setAttribute('role', 'alert');
+ alert.textContent = `Report incomplete: the index could not be loaded. Keep the entire ${SHARD_DIR} folder beside this HTML file and reopen it. If the folder is present, check that it is complete and readable.`;
+ document.querySelector('header').appendChild(alert);
+ document.querySelector('main').style.display = 'none';
+ document.querySelectorAll('header input, header select, header button').forEach(control => control.disabled = true);
+} else {
+document.querySelector('#counts').textContent='Independent report checks: '+Object.entries(STATUS_COUNTS).map(([k,v])=>`${k}: ${v}`).join(' · ')+` · total ${G.length} · ${M.summary.passes_without_unresolved_evidence} passes without unresolved evidence`;
 document.querySelector('#gatecounts').textContent=(M.summary.filters||[]).map(f=>`${f.filter_id}: ${f.rejects} reject, ${f.warns} warn, ${f.unknowns} unknown`).join(' · ');
 for(const f of M.summary.filters){const o=document.createElement('option');o.value=f.filter_id;o.textContent=f.filter_id;document.querySelector('#gate').appendChild(o);}
 document.querySelector('#previous').addEventListener('click',()=>{currentPage=Math.max(0,currentPage-1);renderRows()});document.querySelector('#next').addEventListener('click',()=>{currentPage++;renderRows()});
@@ -1176,4 +1200,5 @@ document.querySelectorAll('[data-conservation]').forEach(box=>box.addEventListen
 const conservationSeed=document.querySelector('#cons-seed');if(conservationSeed)conservationSeed.addEventListener('change',()=>{F.conservedSeed=conservationSeed.checked;syncFilterState();currentPage=0;renderRows();});
 if(window.addEventListener)window.addEventListener('hashchange',()=>{restoreFilterState();currentPage=0;renderRows();});
 renderRows();
+}
 </script></body></html>"""

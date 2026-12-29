@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-28
+
+### Fixed
+
+- HTML reports show CSV counts and flag disagreements between the candidate exports.
+  Compact reports restore run details and show the closest hit for each species.
+- Data-backed reports warn when the guide index is unavailable.
+- Documentation builds check rendered Mermaid diagrams and CLI help for truncation.
+
+### Changed
+
+- Refresh the Python 3.12 locks and update release tooling to Docutils 0.23.2.
+  Install the optional `plotting` environment for Matplotlib and Seaborn.
+  With uv, use `--group docs` for Sphinx or `--group plotting` for plotting.
+- Automatic report generation keeps large reports in one paged HTML file. Paged limits
+  are advisory. Select `--mode data_backed` to keep details in separate files.
+
 ## [0.9.0] - 2026-12-09
 
 ### Changed

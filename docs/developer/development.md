@@ -29,10 +29,15 @@ checkout applies to the repository's worktrees.
 
 The development and runtime environments share the Python 3.12 solve. The
 docs environment uses a separate Python 3.12 solve for the Sphinx toolchain.
+For the comparison notebook, run `pixi run --locked -e plotting install-app`
+and then `pixi run --locked -e plotting jupyter lab`. This opt-in environment
+includes Matplotlib, Seaborn and Pillow. With uv, add `--group plotting` to
+`uv sync --locked` for those tools or `--group docs` for Sphinx.
+
 The `py310` and `py311` environments cover wheel compatibility. Python 3.10
 is a compatibility lane since it has reached upstream end of life. Python 3.10 uses fm-index 3.0.2 and PyArrow 25.0.1
-from the existing wheel-consumer lock. The full-tool pilot retains fm-index
-4.0.0, PyArrow 26.0.0 and Nextflow 26.10.3 from the validated prototype.
+from the existing wheel-consumer lock. The Python 3.11 and 3.12 environments use fm-index
+5.0.0, PyArrow 27.0.0 and Nextflow 26.10.3.
 
 Conda owns Python, Java, Nextflow and its JAR, both BWA variants, samtools,
 ViennaRNA and the native Python stack. PyPI supplies fm-index and PyArrow.
@@ -188,8 +193,6 @@ make example    # Run basic example workflow
 make help       # Show all available commands
 ```
 
-## Development Workflow
-
 ## Branching & Release Strategy
 
 siRNAforge follows a simple two-branch model that keeps `master` stable while enabling fast iteration on `dev`.
@@ -199,8 +202,7 @@ siRNAforge follows a simple two-branch model that keeps `master` stable while en
 
 This structure helps prevent accidental “production releases” from everyday feature merges while still allowing frequent Docker image publishing for preview/testing.
 
-```{raw} html
-<div class="mermaid">
+```{mermaid}
 flowchart LR
     subgraph Work[Daily Development]
         F1[feature/*] --> PR1[PR to dev]
@@ -218,9 +220,8 @@ flowchart LR
 
     subgraph Pre[Pre-release / Preview]
         D --> CI3[CI + Dev publish]
-        CI3 --> DOCKER_DEV[Publish Docker (dev tag)]
+        CI3 --> DOCKER_DEV["Publish Docker (dev tag)"]
     end
-</div>
 ```
 
 ### How to Work Day-to-Day
@@ -695,76 +696,16 @@ pixi run --locked -e dev kernprof -l -v scripts/profile_lines.py
 
 ## Debugging
 
-### 1. Logging
-
-Enable detailed logging during development:
-
-```bash
-# Set logging level
-export SIRNAFORGE_LOG_LEVEL=DEBUG
-
-# Run with verbose output
-pixi run --locked -e dev sirnaforge workflow TP53 --verbose --output-dir debug_output
-```
-
-### 2. Interactive Debugging
-
-```python
-# Add breakpoints in code
-import pdb; pdb.set_trace()
-
-# Or use ipdb for better interface
-import ipdb; ipdb.set_trace()
-
-# Run tests with debugger
-pixi run --locked -e dev pytest tests/unit/test_design.py::test_function --pdb
-```
-
-### 3. Testing with Real Data
-
-```bash
-# Use examples directory for testing
-pixi run --locked -e dev sirnaforge design examples/sample_transcripts.fasta --verbose
-
-# Test with different parameters
-pixi run --locked -e dev sirnaforge workflow TP53 --output-dir test_output --gc-min 35 --verbose
-```
+Check the command's help for available diagnostics. Where supported, `--verbose`
+adds a traceback to handled errors. Include the installed version and a redacted
+traceback when reporting a problem.
 
 ## Release Process
 
-### 1. Version Management
-
-```bash
-# Update version in src/sirnaforge/__init__.py
-__version__ = "0.2.0"
-
-# Tag the release
-git tag -a v0.2.0 -m "Release version 0.2.0"
-git push origin v0.2.0
-```
-
-### 2. Building and Distribution
-
-```bash
-# Build package
-make build
-
-# Check build artifacts
-ls -la dist/
-
-# Test installation from built package
-pip install dist/sirnaforge-0.2.0-py3-none-any.whl
-```
-
-### 3. Documentation Deployment
-
-```bash
-# Build documentation
-make docs
-
-# Publish (copy `docs/_build/html` to hosting of choice)
-# Deployment is handled via CI workflows (see .github/workflows)
-```
+Follow the branching and release strategy above.
+Run `make docs-serve` to preview the HTML at <http://localhost:8000>.
+Pull requests produce a documentation preview artifact. The release workflow
+publishes GitHub Pages.
 
 ## Getting Help
 

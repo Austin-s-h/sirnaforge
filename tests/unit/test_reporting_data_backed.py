@@ -7,6 +7,7 @@ import json
 import re
 import shutil
 import subprocess
+from html import escape
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,6 +20,32 @@ from sirnaforge.reporting import data_backed as data_backed_module
 from sirnaforge.reporting import write_report_from_run
 from sirnaforge.reporting.payload import ReportInputError
 from tests.unit.test_reporting_payload import GUIDE, _candidate_row, _hit_row, _write_run
+
+
+@pytest.mark.parametrize("mode", ["auto", "compact_single_file", "paged_single_file", "data_backed"])
+def test_csv_header_matches_exports_in_all_modes(tmp_path: Path, mode: str) -> None:
+    """Duplicate CSV records count once per key; independently rendered results stay separate."""
+    run = _write_run(tmp_path, [_candidate_row("a", GUIDE, "T1", 1), _candidate_row("b", GUIDE, "T2", 2)], [])
+    folder = run / "sirnaforge"
+    shutil.copyfile(folder / "candidates_all.csv", folder / "candidates_pass.csv")
+    output = tmp_path / "report.html"
+    result = write_report_from_run(run, output, mode=mode)
+    html = output.read_text()
+    assert "CSV exports: 2 rows · 1 distinct guides · candidates_all.csv PASS: 1 · candidates_pass.csv: 1" in html
+    assert "CSV mismatch" not in html
+    if mode != "data_backed":
+        assert result.mode != "data_backed"
+        assert not (tmp_path / "report.details").exists()
+        assert "<script src=" not in html
+
+
+def test_csv_header_flags_different_keys_even_with_equal_counts(tmp_path: Path) -> None:
+    """A comparison of counts alone would miss a swapped record."""
+    run = _write_run(tmp_path, [_candidate_row("a", GUIDE, "T1", 1)], [])
+    (run / "sirnaforge/candidates_pass.csv").write_text("guide_sequence\nother\n")
+    output = tmp_path / "report.html"
+    write_report_from_run(run, output, mode="compact_single_file")
+    assert "CSV mismatch: 1 missing, 1 extra" in output.read_text()
 
 
 def _base4(value: int, length: int = 21) -> str:
@@ -226,6 +253,22 @@ global.document={querySelector:s=>elements[s],querySelectorAll:()=>[],createElem
     )
     ui_result = subprocess.run([node, str(ui_script)], text=True, capture_output=True, check=True, timeout=10)
     assert ui_result.stdout == "ok"
+
+
+@pytest.mark.unit
+def test_data_backed_html_escapes_edge_case_detail_directory_names(tmp_path: Path) -> None:
+    """Data-backed HTML keeps special output-name characters safe in script and src literals."""
+    run = _write_run(tmp_path, [_candidate_row("c1", GUIDE, "ENST1", 1)], [])
+    output = tmp_path / "report'\\x<seed>.html"
+
+    write_report_from_run(run, output, mode="data_backed")
+
+    html = output.read_text()
+    detail_dir = f"{output.stem}.details"
+    expected_src = escape(f"{detail_dir}/guide-index.js", quote=True)
+    expected_literal = json.dumps(detail_dir, separators=(",", ":")).replace("<", "\\u003c")
+    assert f'<script src="{expected_src}"></script>' in html
+    assert f"SHARD_DIR={expected_literal}" in html
 
 
 @pytest.mark.unit
@@ -512,6 +555,7 @@ def test_paged_single_file_navigates_all_filtered_guides_and_opens_inline_detail
     assert result.mode == "paged_single_file"
     assert result.manifest["report_mode"] == "paged_single_file"
     assert result.diagnostics["mode_selection"]["thresholds"]
+    assert 'SHARD_DIR=""' in output.read_text()
     assert "Page ${currentPage+1} of ${pageCount}" in output.read_text()
     assert not output.with_name("paged.details").exists()
     node = shutil.which("node")
@@ -627,6 +671,19 @@ def test_report_cli_forwards_mode_artifact_and_threshold_options(
     assert calls[0]["thresholds"].compact_max_input_bytes == 111  # type: ignore[union-attr]
     assert calls[0]["thresholds"].paged_max_guides == 6  # type: ignore[union-attr]
     assert (tmp_path / "custom-diagnostics.json").exists()
+
+
+@pytest.mark.unit
+def test_report_help_marks_paged_budgets_as_advisory_for_auto_mode() -> None:
+    """CLI help calls out that paged budgets are advisory and data-backed mode is explicit."""
+    result = CliRunner().invoke(app, ["report", "--help"])
+
+    assert result.exit_code == 0, result.output
+    assert "Auto selects" in result.output
+    assert "only; use --mode" in result.output
+    assert "data_backed for" in result.output
+    assert result.output.count("Advisory paged") == 3
+    assert result.output.count("does not") == 3
 
 
 @pytest.mark.unit

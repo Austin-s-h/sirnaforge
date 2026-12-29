@@ -23,7 +23,7 @@ htslib = "*"
 micromamba = "*"
 biopython = ">=1.84"
 pandas = ">=2.3.0"
-numpy = ">=1.26.0,<2.5"
+numpy = ">=1.26.0,<3"
 pyahocorasick = ">=2.1.0"
 click = ">=8.0.0"
 pydantic = ">=2.11.0"
@@ -54,10 +54,10 @@ python = "3.10.*"
 fm-index = "==3.0.2"
 pyarrow = "==25.0.1"
 
-# Retain the validated full-tool prototype pair.
+# Full-tool dependencies for Python 3.11 and 3.12.
 [feature.science.pypi-dependencies]
-fm-index = "==4.0.0"
-pyarrow = "==26.0.0"
+fm-index = "==5.0.0"
+pyarrow = "==27.0.0"
 
 [feature.py311.dependencies]
 python = "3.11.*"
@@ -78,19 +78,22 @@ jsonschema = ">=4.0"
 ruff = ">=0.12.0"
 mypy = ">=1.10"
 pre-commit = ">=3.8"
-pre-commit-hooks = "==4.6.0"
+pre-commit-hooks = "==6.0.0"
 types-requests = ">=2.32.0"
 pandas-stubs = ">=2.1.0"
 codespell = ">=2.4.0"
 bandit = { version = ">=1.7.0", extras = ["toml"] }
 jupyter = ">=1.0.0"
 jupyter-server = ">=2.14.1"
-matplotlib = ">=3.7.0"
-seaborn = ">=0.12.0"
 plotly = ">=5.15.0"
 pip-audit = ">=2.9"
 
+[feature.plotting.pypi-dependencies]
+matplotlib = ">=3.7.0"
+seaborn = ">=0.12.0"
+
 [feature.release.pypi-dependencies]
+docutils = ">=0.23.1"
 twine = "==7.0.0"
 
 [feature.docs.pypi-dependencies]
@@ -106,6 +109,7 @@ sphinxcontrib-programoutput = ">=0.18"
 
 [environments]
 default = { features = ["py312", "science", "dev", "release"], solve-group = "py312" }
+plotting = { features = ["py312", "science", "dev", "plotting"], solve-group = "py312" }
 runtime = { features = ["py312", "science"], solve-group = "py312" }
 dev = { features = ["py312", "science", "dev", "release"], solve-group = "py312" }
 docs = { features = ["py312", "science", "docs"], solve-group = "py312-docs" }
