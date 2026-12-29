@@ -82,6 +82,13 @@ jobs:
         pixi run --locked -e docs install-app
         make docs
 
+    - name: Check offline report layout in Chromium
+      if: matrix.environment == 'dev'
+      run: |
+        pixi run --locked -e dev python -m pip install -r tests/browser/requirements.txt
+        pixi run --locked -e dev python -m playwright install --with-deps chromium
+        pixi run --locked -e dev python -m pytest -n 0 -m requires_browser
+
     - name: Verify lock remains unchanged
       run: git diff --exit-code -- pixi.lock
 

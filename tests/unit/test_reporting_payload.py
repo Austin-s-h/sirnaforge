@@ -1579,7 +1579,7 @@ def test_the_report_reaches_nothing_outside_itself(tmp_path: Path) -> None:
     assert_offline_report(html)
 
 
-@pytest.mark.unit
+@pytest.mark.requires_browser
 def test_review_tables_stay_inside_cards(tmp_path: Path) -> None:
     """Check both sides of the stacked layout breakpoint when Chromium is available."""
     playwright = pytest.importorskip("playwright.sync_api")
@@ -1590,8 +1590,6 @@ def test_review_tables_stay_inside_cards(tmp_path: Path) -> None:
     )
     html = render_html(build_payload(run))
     with playwright.sync_playwright() as pw:
-        if not Path(pw.chromium.executable_path).is_file():
-            pytest.skip("Playwright Chromium is required for layout checks")
         browser = pw.chromium.launch()
         page = browser.new_page(offline=True)
         page.set_content(html)

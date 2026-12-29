@@ -555,6 +555,7 @@ def test_paged_single_file_navigates_all_filtered_guides_and_opens_inline_detail
     assert result.mode == "paged_single_file"
     assert result.manifest["report_mode"] == "paged_single_file"
     assert result.diagnostics["mode_selection"]["thresholds"]
+    assert 'SHARD_DIR=""' in output.read_text()
     assert "Page ${currentPage+1} of ${pageCount}" in output.read_text()
     assert not output.with_name("paged.details").exists()
     node = shutil.which("node")

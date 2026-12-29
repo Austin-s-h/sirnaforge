@@ -276,6 +276,10 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         marker_names = {mark.name for mark in item.iter_markers()}
 
+        # Browser checks run separately from the locked Pixi tiers.
+        if "requires_browser" in marker_names:
+            continue
+
         # Smoke tests → CI tier
         if "smoke" in marker_names:
             if "ci" not in marker_names:
