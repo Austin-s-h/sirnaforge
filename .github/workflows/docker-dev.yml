@@ -64,7 +64,7 @@ jobs:
             type=raw,value=sha-${{ steps.repo.outputs.short_sha }}
 
       - name: Set up locked build tools
-        uses: prefix-dev/setup-pixi@v0.10.0
+        uses: prefix-dev/setup-pixi@v0.11.4
         with:
           pixi-version: v0.76.1
           locked: true

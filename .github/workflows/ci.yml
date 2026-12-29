@@ -34,7 +34,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
-    - uses: prefix-dev/setup-pixi@v0.10.0
+    - uses: prefix-dev/setup-pixi@v0.11.4
       with:
         pixi-version: v0.76.1
         manifest-path: pixi.toml
@@ -100,7 +100,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
 
-    - uses: prefix-dev/setup-pixi@v0.10.0
+    - uses: prefix-dev/setup-pixi@v0.11.4
       with:
         pixi-version: v0.76.1
         manifest-path: pixi.toml
