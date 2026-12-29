@@ -1,5 +1,5 @@
 # Linux x86_64 release candidate. The wheel comes from the caller's tested dist/.
-FROM ghcr.io/prefix-dev/pixi:0.76.1@sha256:540414f50b96439a6ba1475b79b2e2dd2208e86ebef33e2fbf2a176a8f037d31 AS locked-runtime
+FROM ghcr.io/prefix-dev/pixi:0.87.0@sha256:956c5b3640095935cec2f98e61decd53d2609dadda284e02b8d298e4ab53d4ab AS locked-runtime
 ARG PIXI_ENV=runtime
 WORKDIR /opt/sirnaforge
 COPY pixi.toml pixi.lock ./
