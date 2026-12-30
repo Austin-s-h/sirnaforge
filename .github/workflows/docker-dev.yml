@@ -45,7 +45,7 @@ jobs:
 
       - name: 🔐 Log in to GitHub Container Registry
         if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -64,7 +64,7 @@ jobs:
             type=raw,value=sha-${{ steps.repo.outputs.short_sha }}
 
       - name: Set up locked build tools
-        uses: prefix-dev/setup-pixi@v0.10.0
+        uses: prefix-dev/setup-pixi@v0.11.4
         with:
           pixi-version: v0.76.1
           locked: true
@@ -88,7 +88,7 @@ jobs:
       # the report (#103) and the .nf evidence emission (#100) run for real, and until now it ran in no
       # workflow at all. Push the loaded image after its smoke checks and the locked container suite.
       - name: 🐳 Build Docker image (load locally, do not push yet)
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           file: ./docker/Dockerfile
