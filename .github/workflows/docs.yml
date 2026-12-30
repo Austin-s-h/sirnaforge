@@ -37,7 +37,7 @@ jobs:
         echo "name=$NAME_LOWER" >> "$GITHUB_OUTPUT"
 
     - name: Install locked documentation environment
-      uses: prefix-dev/setup-pixi@v0.10.0
+      uses: prefix-dev/setup-pixi@v0.11.4
       with:
         pixi-version: v0.76.1
         locked: true
